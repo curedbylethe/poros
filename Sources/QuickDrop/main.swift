@@ -633,6 +633,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.selectAllInFullPanel()
         }
         miniPanel = MiniPanel(contentView: NSHostingView(rootView: EmptyView()))
+        let behavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .canJoinAllApplications]
+        fullPanel.collectionBehavior = behavior
+        miniPanel.collectionBehavior = behavior
         miniPanel.isReleasedWhenClosed = false
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)

@@ -39,6 +39,8 @@ poros list
 6. Try `poros add -- "$d/one file" "$d/denied"`. Expect exit 4 and unchanged list for a normal account. After staging two readable files, rename one, create different bytes at the original path and attempt both drags before re-adding. Repeat with deletion and unmount. Expect no partial selection. Separately change the path during a delayed drop and record actual bytes. URLs cannot pin content.
 7. Quit, run two cold adds concurrently from the terminal, wait for both, and check one GUI, both entries and unchanged frontmost app. Test show, hide, clear while expanded, re-add, close, restart, a second installation and an incompatible version. Record timing and prompts. Remove only the disposable fixtures after testing.
 
+8. Put cmux and Safari on separate Spaces. Stage one disposable file in cmux. Switch to Safari and check that the mini panel remains visible and draggable. Repeat after `poros show` with the expanded panel. Test full-screen Safari and separate Stage Manager sets. Check that Safari keeps keyboard focus and that `poros hide` hides both panels across Spaces.
+
 Record one row per attempt. A preview or exit 0 alone never counts as receipt.
 
 | OS / signer / terminal | FDA and folder consents | Location / surface | CLI exit | GUI admission / bytes | Drag start | Receiver / version | Name / SHA-256 / failure |
