@@ -9,24 +9,42 @@ poros status [--json]   Service state and item count
 poros help | --help | --version
 """
 
-let app = Bundle.main.executableURL!.resolvingSymlinksInPath()
-    .deletingLastPathComponent().appendingPathComponent("ClipScylf.app")
-    .resolvingSymlinksInPath()
+// Bundle.main can describe the GUI when the helper lives inside its bundle.
+func pairedApp() throws -> URL {
+    var size: UInt32 = 0
+    _ = _NSGetExecutablePath(nil, &size)
+    var buffer = [CChar](repeating: 0, count: Int(size))
+    guard _NSGetExecutablePath(&buffer, &size) == 0,
+          let resolved = realpath(buffer, nil) else { throw ServiceError.launch }
+    defer { free(resolved) }
+    let cli = URL(fileURLWithPath: String(cString: resolved)).resolvingSymlinksInPath()
+    let app = cli.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let gui = app.appendingPathComponent("Contents/MacOS/Poros")
+    guard app.pathExtension == "app",
+          cli.path == app.appendingPathComponent("Contents/MacOS/poros-cli").path,
+          let bundle = Bundle(url: app), bundle.bundleIdentifier == "local.poros",
+          bundle.executableURL?.path == gui.path,
+          gui.resolvingSymlinksInPath().path == gui.path,
+          FileManager.default.isExecutableFile(atPath: gui.path) else { throw ServiceError.launch }
+    return app
+}
 
-func verify(_ fd: Int32) throws {
+func matches(_ peer: NSRunningApplication?, _ app: URL) -> Bool {
+    peer?.bundleIdentifier == "local.poros" &&
+    peer?.bundleURL?.resolvingSymlinksInPath().path == app.path &&
+    peer?.executableURL?.resolvingSymlinksInPath().path == app.appendingPathComponent("Contents/MacOS/Poros").path
+}
+
+func verify(_ fd: Int32, app: URL) throws {
     var pid: pid_t = 0
     var size = socklen_t(MemoryLayout.size(ofValue: pid))
     guard getsockopt(fd, SOL_LOCAL, LOCAL_PEERPID, &pid, &size) == 0,
-          let peer = NSRunningApplication(processIdentifier: pid),
-          peer.bundleIdentifier == "local.poros",
-          peer.bundleURL?.resolvingSymlinksInPath().path == app.path else {
+          matches(NSRunningApplication(processIdentifier: pid), app) else {
         throw ServiceError.unsafe
     }
 }
 
-func launch() throws {
-    guard Bundle(url: app)?.bundleIdentifier == "local.poros",
-          Bundle(url: app)?.executableURL?.lastPathComponent == "PorosGUI" else { throw ServiceError.launch }
+func launch(_ app: URL) throws {
     let config = NSWorkspace.OpenConfiguration()
     config.activates = false
     config.addsToRecentItems = false
@@ -34,7 +52,7 @@ func launch() throws {
     let done = DispatchSemaphore(value: 0)
     var success = false
     NSWorkspace.shared.openApplication(at: app, configuration: config) { running, error in
-        success = error == nil && running?.bundleURL?.resolvingSymlinksInPath().path == app.path
+        success = error == nil && matches(running, app)
         done.signal()
     }
     guard done.wait(timeout: .now() + 6) == .success, success else { throw ServiceError.launch }
@@ -76,7 +94,8 @@ do {
         if args == ["add", "--stdin0"] { args = ["add", "--"] + (try readPaths()) }
         let request = try Request(args)
         paths = request.paths
-        let reply = try Endpoint().send(request, verify: verify, launch: launch)
+        let app = try pairedApp()
+        let reply = try Endpoint().send(request, verify: { try verify($0, app: app) }, launch: { try launch(app) })
         switch request.op {
         case .list:
             if detailed {

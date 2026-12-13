@@ -11,14 +11,20 @@ macOS 13 以降、Swift 5.9 以降と macOS SDK が必要です。リポジト�
 ```sh
 swift test
 ./build.sh
-export PATH="$PWD/build:$PATH"
-poros add README.md Resources/AppIcon.png
-poros add ./examples/
+./install.sh
+export PATH="$HOME/.local/bin:$PATH"
+d=$(mktemp -d /private/tmp/poros.XXXXXXXX) || exit 1
+touch "$d/test file"
+poros add -- "$d/test file"
 poros list
 poros clear
 ```
 
-インストール時は poros と ClipScylf.app を同じディレクトリに置いてください。最初の add でアプリが起動し、左下にミニパネルが表示されます。クリックすると一覧を開けます。複数行を選択してまとめてドラッグできます。
+使い捨てのローカルファイル専用の試作版です。既存の Poros を終了してからビルドしてください。終了すると一覧は消えます。`~/Applications/Poros.app` の中に Poros と poros-cli があり、`~/.local/bin/poros` は後者へのリンクです。保存先は環境変数 POROS_APP_DIR と POROS_BIN_DIR で指定できます。更新時は終了後に再ビルドして `./install.sh upgrade`、削除時は終了後に `./install.sh uninstall` を同じ設定で実行します。シェルや Yazi の設定は変更しません。
+
+[Yazi の設定](examples/yazi/README.md)では選択項目、未選択ならカーソル位置の項目を登録します。Finder のクリップボードにはコピーしません。[シェル補完と Helix](README.md#terminal-workflows)も参照してください。
+
+最初の add でアプリが起動し、左下にミニパネルが表示されます。クリックすると一覧を開けます。複数行を選択してまとめてドラッグできます。
 
 相対パスはコマンドを実行したディレクトリを基準に解決します。空白を含むパスは引用符で囲み、ハイフンで始まる名前の前には -- を指定してください。シンボリックリンクはリンク先を登録します。フォルダは1件として扱います。
 

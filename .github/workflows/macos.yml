@@ -10,4 +10,4 @@ jobs:
       - run: swift build
       - run: swift test
       - run: CODESIGN_IDENTITY=- ./build.sh
-      - run: codesign --verify --strict build/ClipScylf.app
+      - run: codesign --verify --strict build/Poros.app

@@ -1,0 +1,11 @@
+#compdef poros
+if (( CURRENT == 2 )); then
+    compadd -- add show hide clear list remove status help --help --version
+else
+    case $words[2] in
+        add)
+            if (( CURRENT == 3 )); then compadd -- -- --stdin0; fi
+            [[ $words[3] == --stdin0 ]] || _files ;;
+        list|status) (( CURRENT == 3 )) && compadd -- --json ;;
+    esac
+fi
