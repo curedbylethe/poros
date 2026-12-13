@@ -274,3 +274,19 @@ extension PorosTests {
         XCTAssertEqual(busy.busy, true)
     }
 }
+
+extension PorosTests {
+    func testIdleFrameDeadline() throws {
+        let endpoint = try Endpoint(directory: root + "/run")
+        let listener = try Listener(endpoint: endpoint) { _ in XCTFail("Unexpected commit"); return Reply() }
+        defer { withExtendedLifetime(listener) {} }
+        let fd = try XCTUnwrap(endpoint.connectIfPresent())
+        defer { close(fd) }
+        let channel = try Channel(fd)
+        try channel.write(Data([0]))
+        var event = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+        XCTAssertEqual(poll(&event, 1, 6000), 1)
+        let reply: Reply = try channel.read()
+        XCTAssertEqual(reply.error, .unavailable)
+    }
+}

@@ -11,7 +11,7 @@ package enum Failure: Int32, Error, Codable {
         case .denied: return "Cannot access path."
         case .unavailable: return "Poros service unavailable or unsafe endpoint."
         case .incompatible: return "Incompatible Poros protocol."
-        case .rejected: return "Invalid request, unsupported file type or size limit exceeded."
+        case .rejected: return "Invalid request, unsupported file type or volume, or size limit exceeded."
         case .unknown: return "Reply lost or invalid. Check poros list before retrying."
         }
     }
@@ -115,6 +115,9 @@ package struct ClipItem: Identifiable, Equatable {
         var info = stat()
         guard let name = String(validatingUTF8: resolved),
               lstat(resolved, &info) == 0 else { throw Failure.denied }
+        var volume = statfs()
+        guard statfs(resolved, &volume) == 0 else { throw Failure.denied }
+        guard volume.f_flags & UInt32(MNT_LOCAL) != 0 else { throw Failure.rejected }
         let kind = info.st_mode & S_IFMT
         guard kind == S_IFREG || kind == S_IFDIR else { throw Failure.rejected }
         guard access(resolved, kind == S_IFDIR ? R_OK | X_OK : R_OK) == 0 else {
