@@ -31,7 +31,8 @@ if [[ $action == install ]]; then
     [[ ! -e $app && ! -L $app && ! -e $link && ! -L $link ]] ||
         fail "Destination occupied. Inspect $app and $link. Use upgrade only for an existing pair."
 else
-    [[ -L $link && $(readlink "$link") == "$app/$cli" ]] || fail "Unexpected link: $link"
+    # Preserve trailing newlines in symlink targets during command substitution.
+    [[ -L $link && $(readlink -n "$link" && printf .) == "$app/$cli." ]] || fail "Unexpected link: $link"
     check_pair "$app"
 fi
 if pgrep -u "$EUID" -x 'Poros|PorosGUI' >/dev/null; then

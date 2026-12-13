@@ -9,8 +9,8 @@ if [[ -L $APP || ( -e $APP && $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdent
     echo "Unexpected bundle at $APP" >&2
     exit 1
 fi
-if [[ -L build/poros && $(readlink build/poros) != Poros.app/Contents/MacOS/poros-cli ]]; then
-    echo "Unexpected symlink at build/poros" >&2
+if [[ ( -e build/poros || -L build/poros ) && $(readlink -n build/poros && printf .) != Poros.app/Contents/MacOS/poros-cli. ]]; then
+    echo "Move the existing build/poros aside before rebuilding." >&2
     exit 1
 fi
 rm -rf "$APP"
