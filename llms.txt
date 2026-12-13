@@ -1,6 +1,6 @@
 # Poros
 
-Poros is a local macOS file shelf. The CLI starts the menu bar GUI on add. The app keeps up to 20 resolved paths in memory. It does not monitor the general clipboard.
+Poros is a local macOS file shelf. The CLI starts the menu bar GUI on add or show. The app keeps up to 20 resolved paths in memory. It does not monitor the general clipboard.
 
 - [Build, commands, IPC, security and manual checks](README.md)
 - [Japanese guide](README_ja.md)

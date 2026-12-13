@@ -1,5 +1,3 @@
-# Poros from Yazi
+# Experimental Yazi shell binding
 
-Build and install the [CLI and app together](../../README.md). Ensure Yazi inherits a PATH containing poros. Append [the key binding](keymap-snippet.toml) to ~/.config/yazi/keymap.toml. Press `;p` to submit the selected paths or hovered item. The shell passes each path as a separate argument.
-
-The legacy clipboard plugin and Swift helper in this directory are unused. Do not install them for Poros.
+Put the paired CLI directory on Yazi's PATH. The [snippet](keymap-snippet.toml) passes positional arguments using `poros add -- "$@"`. Test with disposable local paths first. Selection order, hover fallback, remote paths and version compatibility are unverified. This does not populate the Finder clipboard. No clipboard helper is required.

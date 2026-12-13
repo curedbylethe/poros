@@ -1,0 +1,26 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'">
+<title>Poros local receiver</title>
+<h1>Drop disposable files here</h1>
+<p>Keep this page open. Compare names, byte counts and SHA-256 with the originals.</p>
+<label><input type="checkbox" id="delay"> Wait 10 seconds before reading</label>
+<pre id="results"></pre>
+<script>
+const log = message => document.querySelector('#results').textContent += message + '\n'
+document.ondragover = event => event.preventDefault()
+document.ondrop = async event => {
+  event.preventDefault()
+  const files = Array.from(event.dataTransfer.files)
+  log('Received ' + files.length + ' file references')
+  if (document.querySelector('#delay').checked) await new Promise(done => setTimeout(done, 10000))
+  for (const file of files) {
+    const name = JSON.stringify(file.name)
+    try {
+      const bytes = await file.arrayBuffer()
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+      log(name + ' ' + bytes.byteLength + ' ' + Array.from(digest, b => b.toString(16).padStart(2, '0')).join(''))
+    } catch (error) { log(name + ' read failed ' + error) }
+  }
+}
+</script>

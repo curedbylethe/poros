@@ -130,7 +130,7 @@ struct ClipMiniView: View {
         ZStack {
             HStack(alignment: .top, spacing: 8) {
                 if !store.items.isEmpty {
-                    Text("\(store.items.count)")
+                    Text("All \(store.items.count)")
                         .font(.system(size: 12, weight: .bold))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 2)
@@ -199,6 +199,18 @@ struct ClipMiniView: View {
     }
 }
 
+private func canOffer(_ items: [ClipItem]) -> Bool {
+    guard !items.isEmpty else { return false }
+    guard let missing = items.first(where: { !$0.available }) else { return true }
+    DispatchQueue.main.async {
+        let alert = NSAlert()
+        alert.messageText = "Cannot drag this selection"
+        alert.informativeText = "\(missing.name) changed, moved or is unreadable. Check access and re-add it, or remove it from the selection."
+        alert.runModal()
+    }
+    return false
+}
+
 struct MiniDragSource: NSViewRepresentable {
     let items: [ClipItem]
     let onClick: () -> Void
@@ -215,6 +227,7 @@ struct MiniDragSource: NSViewRepresentable {
     final class DragSourceView: NSView, NSDraggingSource {
         var items: [ClipItem]
         var onClick: () -> Void
+        private var snapshot: [ClipItem] = []
         private var mouseDownEvent: NSEvent?
         private var isDragging = false
 
@@ -235,6 +248,7 @@ struct MiniDragSource: NSViewRepresentable {
         }
 
         override func mouseDown(with event: NSEvent) {
+            snapshot = items
             mouseDownEvent = event
             isDragging = false
         }
@@ -246,7 +260,11 @@ struct MiniDragSource: NSViewRepresentable {
                   !items.isEmpty else {
                 return
             }
-            guard items.allSatisfy(\.available) else { NSSound.beep(); return }
+            guard snapshot == items, canOffer(snapshot) else {
+                self.mouseDownEvent = nil
+                isDragging = true
+                return
+            }
             isDragging = true
             beginDraggingSession(
                 with: draggingItems(for: items, event: event),
@@ -396,7 +414,7 @@ struct ClipTableView: NSViewRepresentable {
         scrollView.hasVerticalScroller = true
         scrollView.borderType = .noBorder
 
-        let tableView = NSTableView()
+        let tableView = DragTable()
         tableView.frame = scrollView.bounds
         tableView.autoresizingMask = [.width, .height]
         tableView.headerView = nil
@@ -424,6 +442,10 @@ struct ClipTableView: NSViewRepresentable {
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        let previous = context.coordinator.items
+        let selected = context.coordinator.tableView?.selectedRowIndexes.compactMap {
+            previous.indices.contains($0) ? previous[$0].id : nil
+        } ?? []
         context.coordinator.items = items
         context.coordinator.onRemove = onRemove
         if let tableView = scrollView.documentView as? NSTableView {
@@ -431,6 +453,21 @@ struct ClipTableView: NSViewRepresentable {
                 column.width = scrollView.contentView.bounds.width
             }
             tableView.reloadData()
+            let rows = IndexSet(items.indices.filter { selected.contains(items[$0].id) })
+            tableView.selectRowIndexes(rows, byExtendingSelection: false)
+        }
+    }
+
+    final class DragTable: NSTableView {
+        var offered: [Int: ClipItem] = [:]
+
+        override func canDragRows(with rowIndexes: IndexSet, at mouseDownPoint: NSPoint) -> Bool {
+            offered.removeAll()
+            guard let source = dataSource as? Coordinator,
+                  rowIndexes.allSatisfy(source.items.indices.contains),
+                  canOffer(rowIndexes.map { source.items[$0] }) else { return false }
+            for row in rowIndexes { offered[row] = source.items[row] }
+            return super.canDragRows(with: rowIndexes, at: mouseDownPoint)
         }
     }
 
@@ -468,9 +505,8 @@ struct ClipTableView: NSViewRepresentable {
             _ tableView: NSTableView,
             pasteboardWriterForRow row: Int
         ) -> NSPasteboardWriting? {
-            guard items.indices.contains(row) else { return nil }
-            guard items[row].available else { NSSound.beep(); return nil }
-            return items[row].url as NSURL
+            guard let item = (tableView as? DragTable)?.offered[row] else { return nil }
+            return item.url as NSURL
         }
 
         func tableView(
@@ -617,6 +653,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ))
         statusItem.menu = menu
 
+        shelf.onVisibility = { [weak self] visible in
+            guard let self else { return }
+            if visible {
+                self.showFull(makeKey: false)
+            } else {
+                self.displayState = .hidden
+                self.fullPanel.orderOut(nil)
+                self.orderOutMini(resetInteraction: true)
+            }
+        }
         shelf.onNewItems = { [weak self] in
             guard let self else { return }
             switch self.displayState {
@@ -702,7 +748,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    func showFull() {
+    func showFull(makeKey: Bool = true) {
         displayState = .full
         let size = NSSize(width: 360, height: 420)
         let view = NSHostingView(rootView: ClipTrayView(
@@ -722,7 +768,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         fullPanel.setContentSize(size)
         fullPanel.orderFrontRegardless()
         positionPanelAtCenter(fullPanel)
-        fullPanel.makeKey()
+        if makeKey { fullPanel.makeKey() }
     }
 
     func showInactiveMini() {
