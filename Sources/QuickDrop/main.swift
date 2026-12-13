@@ -1,3 +1,4 @@
+import PorosCore
 import AppKit
 import Combine
 import QuartzCore
@@ -15,7 +16,7 @@ final class FloatingPanel: NSPanel {
             backing: .buffered,
             defer: false
         )
-        title = "ClipScylf"
+        title = "Poros"
         level = .floating
         isFloatingPanel = true
         hidesOnDeactivate = false
@@ -74,89 +75,8 @@ final class MiniPanel: NSPanel {
     }
 }
 
-struct ClipItem: Identifiable, Equatable {
-    let url: URL
-
-    var id: URL { normalizedURL }
-    var name: String { url.lastPathComponent }
-    var normalizedURL: URL { url.standardizedFileURL }
-}
-
-final class ClipboardStore: ObservableObject {
-    @Published private(set) var items: [ClipItem] = []
-    var onNewItems: (() -> Void)?
-
-    private let pasteboard: NSPasteboard
-    private var lastChangeCount: Int
-    private var timer: Timer?
-    private let maxItems = 20
-
-    init(pasteboard: NSPasteboard = .general) {
-        self.pasteboard = pasteboard
-        lastChangeCount = pasteboard.changeCount
-    }
-
-    deinit {
-        stop()
-    }
-
-    func start() {
-        readPasteboard(notify: false)
-        timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
-            self?.poll()
-        }
-    }
-
-    func stop() {
-        timer?.invalidate()
-        timer = nil
-    }
-
-    func clear() {
-        items = []
-    }
-
-    func remove(_ item: ClipItem) {
-        items.removeAll { $0.normalizedURL == item.normalizedURL }
-    }
-
-    private func poll() {
-        let current = pasteboard.changeCount
-        guard current != lastChangeCount else { return }
-        lastChangeCount = current
-        readPasteboard(notify: true)
-    }
-
-    private func readPasteboard(notify: Bool) {
-        let options: [NSPasteboard.ReadingOptionKey: Any] = [
-            .urlReadingFileURLsOnly: true
-        ]
-        guard let objects = pasteboard.readObjects(
-            forClasses: [NSURL.self],
-            options: options
-        ), !objects.isEmpty else {
-            return
-        }
-        let urls = objects.compactMap { object -> URL? in
-            if let url = object as? URL { return url }
-            if let url = object as? NSURL { return url as URL }
-            return nil
-        }
-        guard !urls.isEmpty else { return }
-
-        let newItems = urls.map { ClipItem(url: $0) }
-        let newIDs = Set(newItems.map(\.normalizedURL))
-        let oldItems = items.filter { !newIDs.contains($0.normalizedURL) }
-        items = Array((newItems + oldItems).prefix(maxItems))
-        if notify {
-            onNewItems?()
-        }
-    }
-}
-
 struct ClipTrayView: View {
-    @ObservedObject var store: ClipboardStore
+    @ObservedObject var store: Shelf
     let onSelectAll: () -> Void
 
     var body: some View {
@@ -183,7 +103,7 @@ struct ClipTrayView: View {
                     Image(systemName: "tray.full.fill")
                         .font(.system(size: 34))
                         .foregroundStyle(.secondary)
-                    Text("ファイルをコピーしてください")
+                    Text("poros add <path>")
                         .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -198,7 +118,7 @@ struct ClipTrayView: View {
 }
 
 struct ClipMiniView: View {
-    @ObservedObject var store: ClipboardStore
+    @ObservedObject var store: Shelf
     let isInactive: Bool
     let onExpand: () -> Void
     let onClose: () -> Void
@@ -326,6 +246,7 @@ struct MiniDragSource: NSViewRepresentable {
                   !items.isEmpty else {
                 return
             }
+            guard items.allSatisfy(\.available) else { NSSound.beep(); return }
             isDragging = true
             beginDraggingSession(
                 with: draggingItems(for: items, event: event),
@@ -400,7 +321,7 @@ struct MiniDragSource: NSViewRepresentable {
                 let iconConfig = NSImage.SymbolConfiguration(pointSize: 24, weight: .semibold)
                 let archiveIcon = NSImage(
                     systemSymbolName: "tray.full.fill",
-                    accessibilityDescription: "ClipScylf"
+                    accessibilityDescription: "Poros"
                 )?.withSymbolConfiguration(iconConfig)
                 archiveIcon?.draw(in: NSRect(x: 14, y: 15, width: 24, height: 24))
                 drawFileName(first.name, in: NSRect(x: 48, y: 16, width: 76, height: 18))
@@ -548,6 +469,7 @@ struct ClipTableView: NSViewRepresentable {
             pasteboardWriterForRow row: Int
         ) -> NSPasteboardWriting? {
             guard items.indices.contains(row) else { return nil }
+            guard items[row].available else { NSSound.beep(); return nil }
             return items[row].url as NSURL
         }
 
@@ -651,7 +573,7 @@ private extension NSUserInterfaceItemIdentifier {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     enum DisplayState {
-        case hiddenMonitoring
+        case hidden
         case mini
         case full
     }
@@ -659,8 +581,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var fullPanel: FloatingPanel!
     var miniPanel: MiniPanel!
     var statusItem: NSStatusItem!
-    let clipboardStore = ClipboardStore()
-    var displayState: DisplayState = .hiddenMonitoring
+    let shelf = Shelf()
+    private var listener: Listener?
+    var displayState: DisplayState = .hidden
     private var miniAnimationID = 0
     private var cancellables = Set<AnyCancellable>()
 
@@ -679,7 +602,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = NSImage(
             systemSymbolName: "tray.full.fill",
-            accessibilityDescription: "ClipScylf"
+            accessibilityDescription: "Poros"
         )
         let menu = NSMenu()
         menu.addItem(NSMenuItem(
@@ -690,15 +613,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ))
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(
-            title: "ClipScylfを終了", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"
+            title: "Porosを終了", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"
         ))
         statusItem.menu = menu
 
-        clipboardStore.onNewItems = { [weak self] in
-            guard let self, self.displayState == .hiddenMonitoring else { return }
-            self.showMini()
+        shelf.onNewItems = { [weak self] in
+            guard let self else { return }
+            switch self.displayState {
+            case .hidden: self.showMini()
+            case .full where !self.miniPanel.isVisible: self.showInactiveMini()
+            default: break
+            }
         }
-        clipboardStore.$items
+        shelf.$items
             .sink { [weak self] items in
                 guard let self, items.isEmpty else { return }
                 switch self.displayState {
@@ -706,18 +633,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     self.hideMini()
                 case .full:
                     self.orderOutMini(resetInteraction: true)
-                case .hiddenMonitoring:
+                case .hidden:
                     break
                 }
             }
             .store(in: &cancellables)
-        clipboardStore.start()
+        do {
+            listener = try Listener(endpoint: Endpoint()) { [shelf] request in
+                let change = try Change(request)
+                return DispatchQueue.main.sync { shelf.commit(change) }
+            }
+        } catch {
+            NSApp.terminate(nil)
+        }
     }
 
     func configureMiniView(isInactive: Bool) {
         let size = NSSize(width: 240, height: 76)
         let view = NSHostingView(rootView: ClipMiniView(
-            store: clipboardStore,
+            store: shelf,
             isInactive: isInactive,
             onExpand: { [weak self] in self?.showFull() },
             onClose: { [weak self] in self?.hideMini() }
@@ -729,7 +663,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func showMini() {
-        guard !clipboardStore.items.isEmpty else {
+        guard !shelf.items.isEmpty else {
             hideMini()
             return
         }
@@ -772,14 +706,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         displayState = .full
         let size = NSSize(width: 360, height: 420)
         let view = NSHostingView(rootView: ClipTrayView(
-            store: clipboardStore,
+            store: shelf,
             onSelectAll: { [weak self] in
                 self?.selectAllInFullPanel()
             }
         ).frame(width: size.width, height: size.height))
         view.frame = NSRect(origin: .zero, size: size)
         view.autoresizingMask = [.width, .height]
-        if clipboardStore.items.isEmpty {
+        if shelf.items.isEmpty {
             orderOutMini(resetInteraction: true)
         } else {
             showInactiveMini()
@@ -813,13 +747,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func restoreMiniFromFull() {
-        guard !clipboardStore.items.isEmpty else {
+        fullPanel.orderOut(nil)
+        guard !shelf.items.isEmpty else {
             hideMini()
             return
         }
         displayState = .mini
         configureMiniView(isInactive: false)
-        fullPanel.orderOut(nil)
         miniPanel.ignoresMouseEvents = false
         miniAnimationID += 1
         let animationID = miniAnimationID
@@ -848,7 +782,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func hideMini() {
-        displayState = .hiddenMonitoring
+        displayState = .hidden
         miniAnimationID += 1
         let animationID = miniAnimationID
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
@@ -874,14 +808,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func handlePanelClose() {
         switch displayState {
-        case .hiddenMonitoring:
+        case .hidden:
             fullPanel.orderOut(nil)
             orderOutMini(resetInteraction: true)
         case .mini:
             hideMini()
         case .full:
-            if clipboardStore.items.isEmpty {
-                displayState = .hiddenMonitoring
+            if shelf.items.isEmpty {
+                displayState = .hidden
                 fullPanel.orderOut(nil)
             } else {
                 restoreMiniFromFull()
@@ -959,6 +893,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 }
 
+// Restrict the socket from the instant bind creates it.
+umask(0o077)
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
