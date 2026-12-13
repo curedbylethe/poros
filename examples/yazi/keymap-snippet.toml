@@ -1,4 +1,19 @@
 [[mgr.prepend_keymap]]
 on = [";", "p"]
-run = '''shell --confirm 'poros add -- "$@"' '''
-desc = "Add to Poros"
+run = "plugin poros add"
+desc = "Poros add"
+
+[[mgr.prepend_keymap]]
+on = [";", "s"]
+run = "plugin poros show"
+desc = "Poros show"
+
+[[mgr.prepend_keymap]]
+on = [";", "h"]
+run = "plugin poros hide"
+desc = "Poros hide"
+
+[[mgr.prepend_keymap]]
+on = [";", "c"]
+run = "plugin poros clear"
+desc = "Poros clear"

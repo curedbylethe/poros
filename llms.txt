@@ -9,3 +9,9 @@ Poros is a local macOS file shelf. The CLI starts the menu bar GUI on add or sho
 - [Per-user Unix socket](Sources/PorosCore/Socket.swift)
 - [Native panels and dragging](Sources/QuickDrop/main.swift)
 - [Core tests](Tests/PorosCoreTests/PorosTests.swift)
+- [Local installer for Poros.app and the poros symlink](install.sh)
+- [Yazi plugin and keybindings](examples/yazi/README.md)
+- [Static shell completions](examples/completions/)
+- [Prototype restrictions and receipt checks](verification/README.md)
+
+Use only disposable local data. UID checks and bundle paths do not authenticate code. Admission does not prove recipient access. Issues #1 and #2 remain open.

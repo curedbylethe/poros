@@ -23,7 +23,7 @@ package enum ServiceError: String, Error {
     case starting = "Service starting or readiness timed out."
     case busy = "Service busy."
     case unsafe = "Unsafe endpoint or unexpected running application."
-    case launch = "Cannot launch adjacent ClipScylf.app."
+    case launch = "Cannot locate or launch paired Poros.app. Check the installation."
 }
 
 package struct Request: Codable {

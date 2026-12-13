@@ -7,7 +7,7 @@
     <key>CFBundleName</key>
     <string>Poros</string>
     <key>CFBundleExecutable</key>
-    <string>PorosGUI</string>
+    <string>Poros</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundlePackageType</key>
