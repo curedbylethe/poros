@@ -8,7 +8,7 @@ Poros stages local paths from a terminal in a floating macOS shelf. Only a user 
 
 ## Build and install
 
-Use a graphical macOS session, macOS 13+ SDK and Swift 5.9+. The build targets the host architecture. Local evidence covers arm64 on macOS 27.0.1 only. Quit any old Poros first. **Quitting discards the in-memory shelf.** From the repository root:
+Use a graphical macOS session, macOS 13+ SDK and Swift 5.9+. The build targets the host architecture. Local evidence covers arm64 on macOS 27.0.1 only. Quit any old Poros first. **Quitting discards the in-memory shelf.** If upgrading from the adjacent layout, move the old standalone `build/poros` aside first. From the repository root:
 
 ```sh
 swift build

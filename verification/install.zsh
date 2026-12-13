@@ -27,6 +27,10 @@ ln -s unrelated "$link"
 reject ./install.sh upgrade
 reject ./install.sh uninstall
 [[ -d $app && $(readlink "$link") == unrelated ]]
+ln -sfn "$app/Contents/MacOS/poros-cli"$'\n' "$link"
+reject ./install.sh upgrade
+reject ./install.sh uninstall
+[[ -d $app && -L $link ]]
 ln -sfn "$app/Contents/MacOS/poros-cli" "$link"
 ./install.sh upgrade
 cp "$link" "$root/standalone"
