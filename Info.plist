@@ -3,11 +3,11 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key>
-    <string>local.clipscylf</string>
+    <string>local.poros</string>
     <key>CFBundleName</key>
-    <string>ClipScylf</string>
+    <string>Poros</string>
     <key>CFBundleExecutable</key>
-    <string>ClipScylf</string>
+    <string>PorosGUI</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundlePackageType</key>
