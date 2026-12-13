@@ -15,6 +15,11 @@ if [[ $action == install ]]; then mkdir -p "$apps" "$bin"; fi
 for dir in "$apps" "$bin"; do
     [[ -d $dir && -O $dir && -w $dir ]] || fail "Expected a writable directory you own: $dir"
 done
+# mkdir is the atomic lock; a killed run leaves it behind for manual removal.
+lock=$apps/.poros.lock
+mkdir "$lock" 2>/dev/null ||
+    fail "Another install is running. Remove $lock if no install is active."
+trap 'rmdir "$lock"' EXIT
 app=$apps/Poros.app
 link=$bin/poros
 cli=Contents/MacOS/poros-cli
@@ -50,7 +55,7 @@ source_app=${0:A:h}/build/Poros.app
 check_pair "$source_app"
 [[ ${app:A} != ${source_app:A} ]] || fail "Choose a destination outside the build output."
 stage=$(mktemp -d "$apps/.poros.XXXXXXXX")
-trap 'if [[ -d $stage/old.app ]]; then print -u2 "Previous installation saved at $stage/old.app"; else rm -rf "$stage"; fi' EXIT
+trap 'rmdir "$lock"; if [[ -d $stage/old.app ]]; then print -u2 "Previous installation saved at $stage/old.app"; else rm -rf "$stage"; fi' EXIT
 ditto "$source_app" "$stage/Poros.app"
 check_pair "$stage/Poros.app"
 if [[ $action == upgrade ]]; then mv "$app" "$stage/old.app"; fi

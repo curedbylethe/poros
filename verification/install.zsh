@@ -44,4 +44,29 @@ ln -s bin/poros "$root/chain"
 [[ $("$root/chain" list) == '[]' ]]
 ./install.sh uninstall
 [[ ! -L $link && ! -e $POROS_APP_DIR/Poros.app ]]
+
+# A second install must not disturb one that is already in progress.
+overlap=$(mktemp -d "$root/overlap.XXXXXXXX")
+export POROS_APP_DIR="$overlap/apps" POROS_BIN_DIR="$overlap/bin"
+app=$POROS_APP_DIR/Poros.app
+link=$POROS_BIN_DIR/poros
+mkdir -p "$overlap/pause"
+cat > "$overlap/pause/ditto" <<EOF
+#!/bin/sh
+: > "$overlap/ditto_entered"
+while [[ ! -e $overlap/release ]]; do sleep 0.05; done
+exec /usr/bin/ditto "\$@"
+EOF
+chmod +x "$overlap/pause/ditto"
+PATH="$overlap/pause:$PATH" ./install.sh >"$overlap/first.out" 2>"$overlap/first.err" &
+first=$!
+for _ in {1..200}; do [[ -e $overlap/ditto_entered ]] && break; sleep 0.05; done
+[[ -e $overlap/ditto_entered ]] || { print -u2 'First install never reached the pause'; exit 1; }
+reject ./install.sh
+: > "$overlap/release"
+if ! wait $first; then
+    print -u2 "First install failed: $(cat "$overlap/first.err")"
+    exit 1
+fi
+[[ -d $app && $(readlink "$link") == "$app/Contents/MacOS/poros-cli" && -x $link ]]
 print 'Installation checks passed'
