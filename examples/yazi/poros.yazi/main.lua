@@ -24,7 +24,7 @@ return {
 		local cmd = Command("poros")
 		if action == "add" then
 			local paths = snapshot()
-			if not paths then return fail("Only local files and folders are supported") end
+			if not paths then return fail("Only local files are supported") end
 			if #paths == 0 then return fail("No selection or hovered file") end
 			cmd:arg("add"):arg("--"):arg(paths)
 		elseif action == "clear" then

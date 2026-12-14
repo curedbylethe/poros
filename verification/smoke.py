@@ -27,28 +27,42 @@ run("add", "--stdin0", data=b"a" * 131073, code=7)
 assert run("list") == []
 assert run("status", "--json")["state"] == "stopped"
 with tempfile.TemporaryDirectory(dir="/private/tmp") as tmp:
-    paths = [Path(tmp, name) for name in ("one file", "-two\n文", "three")]
+    names = ("one file", "-two\n文", "three")
+    paths = [Path(tmp, name) for name in names]
     for path in paths:
         path.write_bytes(b"fixture")
     with concurrent.futures.ThreadPoolExecutor(2) as pool:
         list(pool.map(lambda p: run("add", "--", p), paths[:2]))
-    assert set(run("list")) == set(map(str, paths[:2]))
+    assert set(run("list")) == set(names[:2])
     run("add", "--stdin0", data=b"".join(bytes(p) + b"\0" for p in paths))
     before = run("list", "--json")
-    assert [entry["path"] for entry in before] == list(map(str, paths))
-    assert run("status", "--json") == {"state": "running", "count": 3}
+    assert len(before) == 5
+    assert [entry["name"] for entry in before[:3]] == list(names)
+    for entry in before:
+        assert set(entry.keys()) == {"id", "name", "size", "method"}
+        assert entry["size"] == len(b"fixture")
+        assert entry["method"] == "clone"
+    assert run("status", "--json") == {"state": "running", "count": 5}
     run("show")
     run("hide")
     denied = Path(tmp, "denied\n\x1b")
     denied.touch(mode=0)
-    error = run("add", tmp, denied, code=4)
-    assert b"denied" in error and b"\x1b" not in error and error.count(b"\n") == 1
+    error = run("add", tmp, denied, code=7)
+    assert b"\x1b" not in error and error.count(b"\n") == 1
+    error2 = run("add", paths[0], denied, code=4)
+    assert b"denied" in error2 and b"\x1b" not in error2 and error2.count(b"\n") == 1
     assert run("list", "--json") == before
     run("remove", before[0]["id"])
     run("remove", before[0]["id"], code=3)
-    run("add", tmp)
-    assert run("list")[0] == tmp
+    # Re-adding creates a fresh snapshot with a new ID.
+    paths[0].write_bytes(b"updated-fixture")
+    run("add", paths[0])
+    after_readd = run("list", "--json")
+    assert after_readd[0]["id"] != before[0]["id"]
+    assert after_readd[0]["size"] == len(b"updated-fixture")
+    # Directories are rejected (deferred).
+    run("add", tmp, code=7)
     run("clear")
     assert run("list") == []
-    assert all(path.read_bytes() == b"fixture" for path in paths)
+    assert all(path.read_bytes() == b"fixture" for path in paths[1:])
 print("CLI smoke passed. Quit the empty Poros app from its menu.")

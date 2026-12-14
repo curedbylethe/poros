@@ -1,11 +1,13 @@
 # Poros engineering notes
 
-Poros is a local SwiftPM prototype. Read README.md and verification/README.md before changing permissions, IPC or drag behavior. Retain the upstream MIT license.
+Poros is a local SwiftPM prototype using CLI-owned APFS snapshot staging (Candidate E, Protocol v3). Read README.md, verification/README.md, and verification/decision-record.md before changing permissions, spool lifecycle, IPC, or drag behavior. Retain the upstream MIT license.
 
-- Sources/poros/main.swift parses CLI input and starts the containing app only for add or show.
-- Sources/PorosCore owns the private socket, admission and session shelf. Validate the entire batch off the main queue. Commit on the main queue and acknowledge afterward. Never replay an uncertain mutation.
-- Sources/QuickDrop/main.swift manages nonactivating AppKit panels and SwiftUI. Keep native NSURL drag writers and user-initiated release. The mini panel offers all entries.
-- Do not use the general clipboard, poll for files, persist paths or change source files. Keep the 20-entry limit.
-- Unsandboxed UID-only use is approved only for local experiments. Do not request FDA or transfer capabilities. Release remains blocked on issues #1 and #2.
-- Run swift build, swift test and ./build.sh after changes affecting the local app. Quit the old GUI first. Sign the nested poros-cli before build/Poros.app. Keep build/poros as a link. Run zsh verification/install.zsh with the app stopped. Verify native receipt separately using verification/README.md.
+- Sources/poros/main.swift validates and opens regular local files before creating spool directories or starting the GUI (only for add or show), stages snapshots via SpoolStager, prints staged filenames (`list`) or `{id, name, size, method}` (`list --json`), and leaves staging cleanup to GUI GC on lost reply (exit 8).
+- Sources/PorosCore/Spool.swift owns SpoolPolicy (256 operands, 20 entries, 128 MiB fallback copy cap, 1 GiB logical quota, 30 s retention grace, 10 s open timeout), SpoolLayout, descriptor-relative verification, `fclonefileat` cloning, `EXDEV`/`ENOTSUP`/`EOPNOTSUPP` descriptor copy fallback, and `0o400`/xattr/flag/ACL hardening (`com.apple.quarantine` preserved; `com.apple.ResourceFork` and custom xattrs stripped).
+- Sources/PorosCore/Protocol.swift and Socket.swift own Protocol v3 (`StagedRef`/`ListedItem`, no original paths on wire), private per-user Unix socket, peer UID checks, and strict version rejection without restart.
+- Sources/PorosCore/Shelf.swift owns off-main batch validation, atomic `renameat` admission with rollback, `staged`/`active`/`retired` states, active-drag pinning, logical-byte quota, startup recovery, orphan GC, and shutdown cleanup.
+- Sources/QuickDrop/main.swift manages nonactivating AppKit panels and SwiftUI, native `NSURL` copy-only drag writers, `NSDraggingSource` drag pinning callbacks, periodic GC, and shutdown cleanup.
+- Do not use the general clipboard, poll for files, persist paths, accept directories, or request FDA/TCC/bookmarks/App Groups. Keep the 20-entry limit.
+- Unsandboxed UID-only use is approved only for local experiments; same-UID callers are unauthenticated under ad-hoc signing. Native Appendix B drag receipt verification remains pending human capture.
+- Run swift build, swift test, and ./build.sh after changes affecting the local app. Quit the old GUI first (`pkill -x Poros`). Sign the nested poros-cli before build/Poros.app. Keep build/poros as a link. Run zsh verification/install.zsh and python3 verification/smoke.py with the app stopped.
 - Keep examples/yazi/poros.yazi a native argv adapter. Test with python3 verification/yazi.py. Never edit user configuration during installation.

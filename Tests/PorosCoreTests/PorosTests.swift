@@ -2,7 +2,10 @@ import XCTest
 @testable import PorosCore
 
 private extension Shelf {
-    func apply(_ request: Request) throws -> Reply { commit(try Change(request)) }
+    func apply(_ request: Request) throws -> Reply {
+        let change = try Change(request, layout: layout)
+        return try commit(change)
+    }
 }
 
 final class PorosTests: XCTestCase {
@@ -17,63 +20,112 @@ final class PorosTests: XCTestCase {
         try files.removeItem(atPath: root)
     }
 
+    private func stageAndCommit(
+        _ rawPaths: [String],
+        cwd: String? = nil,
+        shelf: Shelf,
+        policy: SpoolPolicy = .defaultPolicy
+    ) throws -> Reply {
+        let sources = try SpoolStager.openAndValidateSources(rawPaths, cwd: cwd ?? root, policy: policy)
+        let batch = try SpoolStager.stageBatch(sources: sources, layout: shelf.layout, policy: policy)
+        defer { batch.cleanup() }
+        let request = try Request(op: .add, batchId: batch.batchId, objects: batch.refs)
+        return try shelf.apply(request)
+    }
+
     func testArguments() throws {
-        for args in [[], ["add"], ["add", ""], ["add", "--"], ["add", "-x"],
-                     ["clear", "x"], ["list", "x"], ["unknown"]] {
-            XCTAssertThrowsError(try Request(args))
+        for args in [[], ["clear", "x"], ["list", "x"], ["unknown"],
+                     ["show", "--json"], ["hide", "x"], ["remove"], ["remove", "42"], ["status", "x"]] {
+            XCTAssertThrowsError(try Request(nonAddArguments: args))
         }
-        let add = try Request(["add", "--", "-x", "文 件", "/tmp"], cwd: root)
-        XCTAssertEqual(add.paths, [root + "/-x", root + "/文 件", "/tmp"])
+        for addArgs in [[], ["-x"], [""]] {
+            XCTAssertThrowsError(try Request.parseAddOperands(addArgs[...]))
+        }
+        XCTAssertEqual(
+            try Request.parseAddOperands(["--", "-x", "文 件", "/tmp"][...]),
+            ["-x", "文 件", "/tmp"]
+        )
+        XCTAssertThrowsError(try Request(op: .add, batchId: UUID(), objects: []))
+        XCTAssertThrowsError(try Request(op: .clear, id: UUID()))
+        XCTAssertThrowsError(try Request(op: .remove))
     }
 
     func testAtomicShelf() throws {
-        let shelf = Shelf()
+        let layout = try SpoolLayout(directory: root + "/run")
+        let shelf = Shelf(layout: layout)
         let path = root + "/文 件\n$(false)"
+        let second = root + "/second.txt"
         try "original".write(toFile: path, atomically: true, encoding: .utf8)
+        try "second".write(toFile: second, atomically: true, encoding: .utf8)
         try files.createSymbolicLink(atPath: root + "/link", withDestinationPath: path)
-        _ = try shelf.apply(Request(["add", "link", root, path], cwd: root))
-        XCTAssertEqual(shelf.items.map { $0.url.path }, [path, root])
-        _ = try shelf.apply(Request(["add", root]))
-        for bad in ["/dev/null", root + "/missing"] {
-            XCTAssertThrowsError(try shelf.apply(Request(["add", path, bad])))
+
+        _ = try stageAndCommit(["link", second, path], cwd: root, shelf: shelf)
+        XCTAssertEqual(shelf.items.map(\.name), ["link", "second.txt"])
+
+        for bad in ["/dev/null", root + "/missing", root] {
+            XCTAssertThrowsError(try stageAndCommit([path, bad], shelf: shelf))
         }
-        XCTAssertEqual(try shelf.apply(Request(["list"])).paths, [root, path])
-        _ = try shelf.apply(Request(["clear"]))
+
+        let listed = try shelf.apply(Request(nonAddArguments: ["list"]))
+        XCTAssertEqual(listed.items.map(\.name), ["link", "second.txt"])
+
+        _ = try shelf.apply(Request(nonAddArguments: ["clear"]))
         XCTAssertTrue(shelf.items.isEmpty)
         XCTAssertEqual(try String(contentsOfFile: path), "original")
         XCTAssertTrue(files.fileExists(atPath: root + "/link"))
     }
 
     func testCapacity() throws {
-        let paths = (0...20).map { root + "/\($0)" }
-        for path in paths { try files.createDirectory(atPath: path, withIntermediateDirectories: false) }
-        let shelf = Shelf()
-        XCTAssertThrowsError(try shelf.apply(Request(["add"] + paths)))
+        let layout = try SpoolLayout(directory: root + "/run")
+        let shelf = Shelf(layout: layout)
+        let paths = (0...20).map { root + "/file-\($0).txt" }
+        for (i, path) in paths.enumerated() {
+            try "item-\(i)".write(toFile: path, atomically: true, encoding: .utf8)
+        }
+
+        XCTAssertThrowsError(try stageAndCommit(paths, shelf: shelf))
         XCTAssertTrue(shelf.items.isEmpty)
-        for path in paths { _ = try shelf.apply(Request(["add", path])) }
-        XCTAssertEqual(try shelf.apply(Request(["list"])).paths, Array(paths.reversed().prefix(20)))
+
+        for path in paths {
+            _ = try stageAndCommit([path], shelf: shelf)
+        }
+        let listed = try shelf.apply(Request(nonAddArguments: ["list"]))
+        XCTAssertEqual(listed.items.map(\.name), (1...20).reversed().map { "file-\($0).txt" })
+        XCTAssertEqual(shelf.retiredCount, 1)
     }
 
     func testSocketRecoveryAndConcurrency() throws {
         let endpoint = try Endpoint(directory: root + "/run")
-        let shelf = Shelf()
+        let shelf = Shelf(layout: endpoint.layout)
         let queue = DispatchQueue(label: "test.shelf")
-        func send(_ args: [String]) throws -> Reply {
-            try endpoint.send(Request(args)) { throw Failure.unavailable }
+
+        func send(_ request: Request) throws -> Reply {
+            try endpoint.send(request) { throw Failure.unavailable }
         }
-        XCTAssertEqual(try send(["list"]).paths, [])
-        XCTAssertThrowsError(try send(["add", root]))
+        func addFile(_ path: String) throws -> Reply {
+            let sources = try SpoolStager.openAndValidateSources([path], cwd: root)
+            let batch = try SpoolStager.stageBatch(sources: sources, layout: endpoint.layout)
+            defer { batch.cleanup() }
+            return try send(Request(op: .add, batchId: batch.batchId, objects: batch.refs))
+        }
+
+        XCTAssertEqual(try send(Request(nonAddArguments: ["list"])).items, [])
+        XCTAssertThrowsError(try SpoolStager.openAndValidateSources([root], cwd: root))
+
         let stale = socket(AF_UNIX, SOCK_STREAM, 0)
         XCTAssertEqual(endpoint.address { Darwin.bind(stale, $0, $1) }, 0)
         close(stale)
         XCTAssertEqual(chmod(endpoint.path, 0o600), 0)
-        let server = try Listener(endpoint: endpoint) { request in
-            try queue.sync { try shelf.apply(request) }
+
+        let server = try Listener(endpoint: endpoint, onAcquiredLock: { shelf.startupRecovery() }) { request in
+            let change = try Change(request, layout: endpoint.layout)
+            return try queue.sync { try shelf.commit(change) }
         }
         defer { withExtendedLifetime(server) {} }
-        XCTAssertThrowsError(try Listener(endpoint: endpoint, handle: shelf.apply))
-        for json in ["{", "{}", #"{"v":1,"op":"add","paths":["relative"]}"#,
-                     #"{"v":2,"op":"clear","paths":[]}"#] {
+        XCTAssertThrowsError(try Listener(endpoint: endpoint) { _ in Reply() })
+
+        for json in ["{", "{}", #"{"v":2,"op":"clear","paths":[]}"#,
+                     #"{"v":3,"op":"clear","id":"00000000-0000-0000-0000-000000000000"}"#] {
             let fd = try XCTUnwrap(endpoint.connectIfPresent())
             defer { close(fd) }
             let channel = try Channel(fd)
@@ -81,19 +133,22 @@ final class PorosTests: XCTestCase {
             let reply: Reply = try channel.read()
             XCTAssertNotNil(reply.error)
         }
+
         DispatchQueue.concurrentPerform(iterations: 5) { index in
             do {
-                let path = root + "/\(index)"
-                try files.createDirectory(atPath: path, withIntermediateDirectories: false)
-                _ = try send(["add", path])
-            } catch { XCTFail("\(error)") }
+                let path = root + "/conc-\(index).txt"
+                try "c-\(index)".write(toFile: path, atomically: true, encoding: .utf8)
+                _ = try addFile(path)
+            } catch {
+                XCTFail("\(error)")
+            }
         }
-        XCTAssertThrowsError(try send(["add", root + "/missing"])) {
+        XCTAssertThrowsError(try SpoolStager.openAndValidateSources([root + "/missing"], cwd: root)) {
             XCTAssertEqual(($0 as? PathFailure)?.failure, .missing)
         }
-        XCTAssertEqual(try send(["list"]).paths.count, 5)
-        _ = try send(["clear"])
-        XCTAssertEqual(try send(["list"]).paths, [])
+        XCTAssertEqual(try send(Request(nonAddArguments: ["list"])).items.count, 5)
+        _ = try send(Request(nonAddArguments: ["clear"]))
+        XCTAssertEqual(try send(Request(nonAddArguments: ["list"])).items, [])
     }
 
     func testUnsafeEndpoints() throws {
@@ -108,29 +163,42 @@ final class PorosTests: XCTestCase {
         XCTAssertThrowsError(try Endpoint(directory: root + "/alias"))
     }
 
-    func testLaunchAndReplacement() throws {
+    func testLaunchAndSnapshotIndependence() throws {
         let endpoint = try Endpoint(directory: root + "/run")
         var listener: Listener?
-        let shelf = Shelf()
-        let path = root + "/file"
+        let shelf = Shelf(layout: endpoint.layout)
+        let path = root + "/file.txt"
         try "first".write(toFile: path, atomically: true, encoding: .utf8)
-        _ = try endpoint.send(Request(["add", path])) {
-            listener = try Listener(endpoint: endpoint, handle: shelf.apply)
+
+        let sources = try SpoolStager.openAndValidateSources([path], cwd: root)
+        let batch = try SpoolStager.stageBatch(sources: sources, layout: endpoint.layout)
+        defer { batch.cleanup() }
+        _ = try endpoint.send(Request(op: .add, batchId: batch.batchId, objects: batch.refs)) {
+            listener = try Listener(endpoint: endpoint) { request in
+                let change = try Change(request, layout: endpoint.layout)
+                return try shelf.commit(change)
+            }
         }
         defer { withExtendedLifetime(listener) {} }
+
         let item = try XCTUnwrap(shelf.items.first)
-        XCTAssertTrue(item.available)
+        XCTAssertNil(shelf.canOffer([item]))
+
+        // Replacing or deleting original file must not invalidate snapshot.
         try files.moveItem(atPath: path, toPath: path + ".old")
         try "second".write(toFile: path, atomically: true, encoding: .utf8)
-        XCTAssertFalse(item.available)
-    }
-}
+        XCTAssertNil(shelf.canOffer([item]))
+        XCTAssertEqual(try String(contentsOf: item.url), "first")
 
-extension PorosTests {
+        // Tampering with staged object under spool/objects must fail canOffer.
+        try files.removeItem(at: item.url)
+        XCTAssertEqual(shelf.canOffer([item]), item)
+    }
+
     func testStdinBoundaries() throws {
         let names = ["-n", "a b", "a\nb", "文", "'$(false)'"]
         let paths = try Request.stdinPaths(Data((names.joined(separator: "\0") + "\0").utf8))
-        XCTAssertEqual(try Request(["add", "--"] + paths, cwd: root).paths, names.map { root + "/" + $0 })
+        XCTAssertEqual(paths, names)
         for bytes: [UInt8] in [[], [0], [65], [65, 0, 0], [255, 0]] {
             XCTAssertThrowsError(try Request.stdinPaths(Data(bytes))) { XCTAssertEqual($0 as? Failure, .usage) }
         }
@@ -140,54 +208,65 @@ extension PorosTests {
     }
 
     func testIDsAndVisibility() throws {
-        let shelf = Shelf()
+        let layout = try SpoolLayout(directory: root + "/run")
+        let shelf = Shelf(layout: layout)
         var visibility: [Bool] = []
         shelf.onVisibility = { visibility.append($0) }
-        let path = root + "/file"
-        try "one".write(toFile: path, atomically: true, encoding: .utf8)
-        _ = try shelf.apply(Request(["add", root, path]))
-        let id = shelf.items[1].id
-        for op in ["show", "hide"] { _ = try shelf.apply(Request([op])) }
+
+        let first = root + "/a.txt"
+        let second = root + "/file.txt"
+        try "one".write(toFile: first, atomically: true, encoding: .utf8)
+        try "two".write(toFile: second, atomically: true, encoding: .utf8)
+        _ = try stageAndCommit([first, second], shelf: shelf)
+        let firstID = shelf.items[0].id
+        let secondID = shelf.items[1].id
+
+        for op in ["show", "hide"] { _ = try shelf.apply(Request(nonAddArguments: [op])) }
         XCTAssertEqual(visibility, [true, false])
-        _ = try shelf.apply(Request(["add", path]))
-        XCTAssertEqual(try shelf.apply(Request(["list", "--json"])).ids.first, id)
-        try "two".write(toFile: path, atomically: true, encoding: .utf8)
-        XCTAssertFalse(shelf.items[0].available)
-        _ = try shelf.apply(Request(["add", path]))
-        XCTAssertNotEqual(shelf.items[0].id, id)
-        XCTAssertEqual(try shelf.apply(Request(["remove", id.uuidString])).error, .missing)
-        XCTAssertEqual(try shelf.apply(Request(["status", "--json"])).count, 2)
-        _ = try shelf.apply(Request(["remove", shelf.items[0].id.uuidString]))
-        XCTAssertEqual(shelf.items.map { $0.url.path }, [root])
-        for args in [["show", "--json"], ["hide", "x"], ["remove"], ["remove", "42"], ["status", "x"]] {
-            XCTAssertThrowsError(try Request(args))
-        }
+
+        // Re-adding creates a fresh snapshot with a new UUID.
+        try "updated".write(toFile: second, atomically: true, encoding: .utf8)
+        _ = try stageAndCommit([second], shelf: shelf)
+        XCTAssertEqual(shelf.items.count, 3)
+        XCTAssertNotEqual(shelf.items[0].id, secondID)
+        XCTAssertEqual(try String(contentsOf: shelf.items[0].url), "updated")
+        XCTAssertEqual(try String(contentsOf: shelf.items[2].url), "two")
+
+        _ = try shelf.apply(Request(nonAddArguments: ["remove", firstID.uuidString]))
+        XCTAssertEqual(try shelf.apply(Request(nonAddArguments: ["remove", firstID.uuidString])).error, .missing)
+        XCTAssertEqual(try shelf.apply(Request(nonAddArguments: ["status", "--json"])).count, 2)
     }
 
     func testStoppedCommandsAndLaunchFailure() throws {
         let endpoint = try Endpoint(directory: root + "/run")
         var starts = 0
         func send(_ args: [String]) throws -> Reply {
-            try endpoint.send(Request(args)) { starts += 1; throw ServiceError.launch }
+            try endpoint.send(Request(nonAddArguments: args)) { starts += 1; throw ServiceError.launch }
         }
         for op in ["list", "status", "clear", "hide"] { XCTAssertFalse(try send([op]).running) }
         XCTAssertThrowsError(try send(["remove", UUID().uuidString])) { XCTAssertEqual($0 as? Failure, .missing) }
         XCTAssertEqual(starts, 0)
         XCTAssertThrowsError(try send(["show"]))
-        XCTAssertThrowsError(try send(["add", root]))
+        let ref = StagedRef(objectId: UUID(), filename: "f.txt", size: 1, method: .clone)
+        XCTAssertThrowsError(try endpoint.send(Request(op: .add, batchId: UUID(), objects: [ref])) {
+            starts += 1
+            throw ServiceError.launch
+        })
         XCTAssertEqual(starts, 2)
     }
 
     func testDeniedBatch() throws {
-        let path = root + "/denied"
-        XCTAssertTrue(files.createFile(atPath: path, contents: Data()))
-        XCTAssertEqual(chmod(path, 0), 0)
-        let shelf = Shelf()
-        XCTAssertThrowsError(try shelf.apply(Request(["add", root, path]))) {
+        let ok = root + "/ok.txt"
+        let denied = root + "/denied.txt"
+        try "ok".write(toFile: ok, atomically: true, encoding: .utf8)
+        XCTAssertTrue(files.createFile(atPath: denied, contents: Data("secret".utf8)))
+        XCTAssertEqual(chmod(denied, 0), 0)
+        let layout = try SpoolLayout(directory: root + "/run")
+        XCTAssertThrowsError(try SpoolStager.openAndValidateSources([ok, denied], cwd: root)) {
             XCTAssertEqual(($0 as? PathFailure)?.failure, .denied)
             XCTAssertEqual(($0 as? PathFailure)?.index, 1)
         }
-        XCTAssertTrue(shelf.items.isEmpty)
+        XCTAssertFalse(files.fileExists(atPath: layout.objectsDir))
     }
 
     func testPartialAndOversizedFrames() throws {
@@ -220,27 +299,35 @@ extension PorosTests {
             XCTAssertEqual(request?.op, .clear)
             received.fulfill()
         }
-        XCTAssertThrowsError(try endpoint.send(Request(["clear"])) { XCTFail("Replayed") }) {
+        XCTAssertThrowsError(try endpoint.send(Request(nonAddArguments: ["clear"])) { XCTFail("Replayed") }) {
             XCTAssertEqual($0 as? Failure, .unknown)
         }
         wait(for: [received], timeout: 1)
     }
-}
 
-extension PorosTests {
     func testColdStartRace() throws {
+        let previousMask = umask(0o077)
+        defer { umask(previousMask) }
         let endpoint = try Endpoint(directory: root + "/run")
         let queue = DispatchQueue(label: "test.cold")
-        let shelf = Shelf()
+        let shelf = Shelf(layout: endpoint.layout)
         var listener: Listener?
         var launches = 0
+        let file = root + "/race.txt"
+        try "race".write(toFile: file, atomically: true, encoding: .utf8)
+
         DispatchQueue.concurrentPerform(iterations: 6) { _ in
             do {
-                _ = try endpoint.send(Request(["add", root])) {
+                let sources = try SpoolStager.openAndValidateSources([file], cwd: root)
+                let batch = try SpoolStager.stageBatch(sources: sources, layout: endpoint.layout)
+                defer { batch.cleanup() }
+                let request = try Request(op: .add, batchId: batch.batchId, objects: batch.refs)
+                _ = try endpoint.send(request) {
                     try queue.sync {
                         launches += 1
-                        listener = try Listener(endpoint: endpoint) { request in
-                            try queue.sync { try shelf.apply(request) }
+                        listener = try Listener(endpoint: endpoint) { req in
+                            let change = try Change(req, layout: endpoint.layout)
+                            return try queue.sync { try shelf.commit(change) }
                         }
                     }
                 }
@@ -248,24 +335,30 @@ extension PorosTests {
         }
         XCTAssertNotNil(listener)
         XCTAssertEqual(launches, 1)
-        XCTAssertEqual(shelf.items.count, 1)
+        XCTAssertEqual(shelf.items.count, 6)
     }
 
     func testVersionBoundsAndBusyServer() throws {
         let endpoint = try Endpoint(directory: root + "/run")
         let listener = try Listener(endpoint: endpoint) { _ in XCTFail("Unexpected commit"); return Reply() }
         defer { withExtendedLifetime(listener) {} }
+
+        // Old v2 client against v3 server.
         let fd = try XCTUnwrap(endpoint.connectIfPresent())
         defer { close(fd) }
         let channel = try Channel(fd)
-        let old = Data(#"{"v":1,"op":"clear","paths":[]}"#.utf8)
+        let old = Data(#"{"v":2,"op":"clear","paths":[]}"#.utf8)
         try channel.write(Data([0, 0, 0, UInt8(old.count)]) + old)
         let reply: Reply = try channel.read()
         XCTAssertEqual(reply.error, .incompatible)
-        let paths = Array(repeating: "/" + String(repeating: "a", count: 800), count: 200)
-        XCTAssertThrowsError(try endpoint.send(Request(["add"] + paths)) {}) {
+
+        // Oversized batch > 20 items rejected.
+        let refs = (0..<21).map { StagedRef(objectId: UUID(), filename: "\($0).txt", size: 1, method: .clone) }
+        XCTAssertThrowsError(try Request(op: .add, batchId: UUID(), objects: refs)) {
             XCTAssertEqual($0 as? Failure, .rejected)
         }
+
+        // Busy server (> 8 simultaneous connections).
         let stalled = try (0..<8).map { _ in try XCTUnwrap(endpoint.connectIfPresent()) }
         defer { stalled.forEach { close($0) } }
         let extra = try XCTUnwrap(endpoint.connectIfPresent())
@@ -273,9 +366,37 @@ extension PorosTests {
         let busy: Reply = try Channel(extra).read()
         XCTAssertEqual(busy.busy, true)
     }
-}
 
-extension PorosTests {
+    func testIncompatibleOlderServerRejectedWithoutRestart() throws {
+        let endpoint = try Endpoint(directory: root + "/run")
+        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        defer { close(fd) }
+        XCTAssertEqual(endpoint.address { Darwin.bind(fd, $0, $1) }, 0)
+        XCTAssertEqual(chmod(endpoint.path, 0o600), 0)
+        XCTAssertEqual(listen(fd, 1), 0)
+
+        let done = expectation(description: "Mock v2 server responded")
+        DispatchQueue.global().async {
+            let peer = accept(fd, nil, nil)
+            defer { close(peer); done.fulfill() }
+            // Read length-prefixed v3 request and answer with v2 incompatible reply.
+            var hdr = [UInt8](repeating: 0, count: 4)
+            _ = Darwin.read(peer, &hdr, 4)
+            let body = Data(#"{"v":2,"error":"incompatible"}"#.utf8)
+            var len = UInt32(body.count).bigEndian
+            var frame = Data(bytes: &len, count: 4)
+            frame.append(body)
+            _ = frame.withUnsafeBytes { Darwin.write(peer, $0.baseAddress!, frame.count) }
+        }
+
+        XCTAssertThrowsError(try endpoint.send(Request(nonAddArguments: ["status"])) {
+            XCTFail("Must not restart an incompatible server")
+        }) {
+            XCTAssertEqual($0 as? Failure, .incompatible)
+        }
+        wait(for: [done], timeout: 2)
+    }
+
     func testIdleFrameDeadline() throws {
         let endpoint = try Endpoint(directory: root + "/run")
         let listener = try Listener(endpoint: endpoint) { _ in XCTFail("Unexpected commit"); return Reply() }

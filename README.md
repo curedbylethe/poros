@@ -2,13 +2,23 @@
 
 [日本語](README_ja.md) · [MIT](LICENSE) · [Verification and security decisions](verification/README.md)
 
-Poros stages local paths from a terminal in a floating macOS shelf. Only a user drag releases native file URLs. The mini panel offers **all** entries. Expand it to inspect paths and select rows. Poros never monitors or changes the general clipboard.
+Poros stages local files from a terminal into a floating macOS shelf as copy-only point-in-time snapshots (`NSDragOperation.copy`). Only a user drag releases native file URLs. The mini panel offers **all** entries. Expand it to inspect items and select rows. Poros never monitors or changes the general clipboard.
 
-**Local prototype only.** Use disposable, ordinary local files in a trusted account. Same-account processes can list or change the shelf. Do not grant Full Disk Access. FDA-off recipient reads, directories and protected locations are unverified. A successful add confirms GUI admission only.
+**Local prototype only.** Use disposable, ordinary local files in a trusted account. Same-account processes can list or change the shelf. Do not grant Full Disk Access. Interactive FDA-off native recipient drag hashes remain pending manual Appendix B verification in [decision-record.md](verification/decision-record.md).
+
+## Copy-only snapshot behavior
+
+Unlike earlier reference-only prototypes, `poros add` now stages CLI-owned snapshots under `DARWIN_USER_TEMP_DIR` (`poros/spool/`) using APFS `fclonefileat` cloning, or bounded descriptor-based copying (up to `128 MiB`) on cross-volume or non-APFS local mounts:
+
+- **Copy-only contract:** Dropping a staged item opens or copies the session snapshot, not the original file. Edits made by a recipient never modify the original source.
+- **Point-in-time independence:** Editing, renaming, or deleting the original file after `poros add` does not alter staged entries. Re-adding the same path creates a fresh snapshot with a new UUID.
+- **Regular local files only:** Symlinks resolve to regular-file targets at open time (`MNT_LOCAL` required). Directories, special files, and remote volumes are rejected (`exit 7`); directory staging is deferred.
+- **Retention and quotas:** Removed, cleared, or evicted (>20) items leave the shelf immediately and remain readable on disk for a `30 s` grace period (`activeDrags == 0`), pinned across active drags. Total logical staged bytes (`active + retired`) are capped at `1 GiB`. Quitting Poros discards the session and deletes staged objects immediately.
+- **Metadata policy:** `com.apple.quarantine` is preserved; `com.apple.ResourceFork`, custom xattrs, ACLs, and immutable/append BSD flags are stripped; staged snapshots have mode `0o400` and `nlink == 1`.
 
 ## Build and install
 
-Use a graphical macOS session, macOS 13+ SDK and Swift 5.9+. The build targets the host architecture. Local evidence covers arm64 on macOS 27.0.1 only. Quit any old Poros first. **Quitting discards the in-memory shelf.** If upgrading from the adjacent layout, move the old standalone `build/poros` aside first. From the repository root:
+Use a graphical macOS session, macOS 13+ SDK and Swift 5.9+. The build targets the host architecture. Local evidence covers arm64 on macOS 27.0.1 only. Quit any old Poros first. **Quitting discards the session shelf and staged snapshots.** From the repository root:
 
 ```sh
 swift build
@@ -34,24 +44,22 @@ Use trusted directories you own. No sudo, configuration edits, login item or aut
 
 ## Commands
 
-- `poros add [--] PATH...` stages a batch. Use `--` before dash names. The shell expands globs. Quote variables and pass selections as `poros add -- "$@"`. Relative paths start at the CLI working directory.
+- `poros add [--] PATH...` stages a batch of regular local files. Use `--` before dash names. The shell expands globs. Quote variables and pass selections as `poros add -- "$@"`. Relative paths start at the CLI working directory.
 - `poros add --stdin0` reads nonempty UTF-8 paths, each ending in NUL, through EOF. Empty input, empty records and incomplete final records fail. Example: `find Resources -type f -print0 | poros add --stdin0`. The CLI cannot detect an upstream producer failure that leaves complete records.
 - `poros show` opens the expanded panel. Only add and show launch the paired app. Add reveals the mini panel when hidden. Closing the full panel returns to mini when populated.
-- `poros hide` hides both panels without clearing the shelf. `poros clear` forgets all references. Both succeed while stopped. Quitting discards the session.
-- `poros list` prints a JSON array of absolute paths, or `[]` when stopped. `poros list --json` returns objects with `id` and `path` in the same order.
-- `poros remove ID` forgets one entry using its session UUID. Malformed IDs are usage errors. Unknown IDs fail even when stopped.
+- `poros hide` hides both panels without clearing the shelf. `poros clear` retires all staged entries. Both succeed while stopped. Quitting discards the session and deletes staged objects.
+- `poros list` prints a JSON array of staged filenames, or `[]` when stopped. `poros list --json` returns objects with `id`, `name`, `size` and `method` (`"clone"` or `"copy"`) in shelf order, without exposing temporary spool paths or original paths.
+- `poros remove ID` retires one entry using its session UUID. Malformed IDs are usage errors. Unknown IDs fail even when stopped.
 - `poros status` prints `running N` or `stopped 0`. `poros status --json` prints e.g. `{"count":2,"state":"running"}`. Unavailable services produce errors.
-- `poros help`, `--help` and `--version` run locally.
+- `poros help`, `--help` and `--version` run locally (`poros 0.3`).
 
-Mutations succeed silently. Errors go to stderr. Exit codes are 0 success, 2 usage or UTF-8, 3 missing path or ID, 4 access denied, 5 service startup, contention or unsafe endpoint, 6 incompatible version, 7 rejected type or limit, 8 lost or invalid reply. **After exit 8 inspect the shelf before retrying.** A mutation may have committed. For access errors check the resolved target and GUI permission separately. Remove or re-add stale entries.
-
-The GUI validates the whole batch before committing and rejects volumes without the Darwin MNT_LOCAL flag. Path resolution can still touch a slow mount. Drag revalidation is synchronous. Symlinks use the resolved target. Hard-link names stay distinct. Directories count as one reference and can expose descendants. File contents are never pinned. The first occurrence of each resolved path wins. Re-adding moves it to the front and preserves its ID when device, inode and creation time match. A detected replacement receives a new ID. Up to 256 operands and 20 distinct entries per batch are accepted. Paths must fit Darwin PATH_MAX including the terminator. Stdin and each encoded JSON frame have separate 128 KiB limits. New entries evict the oldest above 20.
+Mutations succeed silently. Errors go to stderr. Exit codes are 0 success, 2 usage or UTF-8, 3 missing path or ID, 4 access denied (or 10 s open timeout), 5 service startup, contention or unsafe endpoint, 6 incompatible version, 7 rejected type, volume, quota or invalid object, 8 lost or invalid reply. **After exit 8 inspect `poros list` before retrying.** A mutation may have committed.
 
 ## Local IPC
 
-Protocol v2 adds UUID correlation and entry IDs. Each connection carries one UTF-8 JSON request and reply with a four-byte big-endian length. Frame reads and writes have four-second deadlines. Eight workers handle clients. The GUI holds a lifetime lock under Darwin's user temp directory. A separate lock serializes cold starts. Launch Services substitution is disabled. Launch completion and readiness are bounded. The CLI checks the socket peer PID against the paired running bundle before sending paths. Only connection establishment is retried.
+Protocol v3 replaces original-path requests with `{batchId, objects: [{objectId, filename, size, method}]}` so the GUI never opens caller-supplied original paths. Each connection carries one UTF-8 JSON request and reply with a four-byte big-endian length. Frame reads and writes have four-second deadlines. Eight workers handle clients. The GUI holds a lifetime lock under Darwin's user temp directory, runs startup orphan recovery under that lock, and validates staged objects off the main queue before atomic `renameat` admission. A separate lock serializes cold starts. Launch Services substitution is disabled. Launch completion and readiness are bounded. Incompatible protocol versions fail with exit `6` without restarting the running service. Only connection establishment is retried.
 
-Both sides check peer UID. The unsandboxed GUI has its own authority. Paths convey no terminal permissions. Bundle matching cannot authenticate a signer. See the [threat model and test matrix](verification/README.md) before use. See the [Yazi plugin and configurable bindings](examples/yazi/README.md). No editor or terminal integration is required.
+Both sides check peer UID (`0700` spool/root and `0600` socket permissions isolate other accounts only). Private filesystem permissions do **not** authenticate processes under the same UID; bundle matching cannot authenticate an ad-hoc signer. See the [threat model and test matrix](verification/README.md) and [decision record](verification/decision-record.md) before use. See the [Yazi plugin and configurable bindings](examples/yazi/README.md). No editor or terminal integration is required.
 
 Derived from ClipScylf by hann-solo under the [MIT license](LICENSE).
 

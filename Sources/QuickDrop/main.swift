@@ -108,7 +108,7 @@ struct ClipTrayView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ClipTableView(items: store.items) { item in
+                ClipTableView(items: store.items, shelf: store) { item in
                     store.remove(item)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -152,7 +152,7 @@ struct ClipMiniView: View {
             .contentShape(Rectangle())
             .overlay {
                 if !isInactive {
-                    MiniDragSource(items: store.items, onClick: onExpand)
+                    MiniDragSource(items: store.items, shelf: store, onClick: onExpand)
                 }
             }
 
@@ -199,13 +199,13 @@ struct ClipMiniView: View {
     }
 }
 
-private func canOffer(_ items: [ClipItem]) -> Bool {
+private func canOffer(_ items: [ClipItem], shelf: Shelf) -> Bool {
     guard !items.isEmpty else { return false }
-    guard let missing = items.first(where: { !$0.available }) else { return true }
+    guard let missing = shelf.canOffer(items) else { return true }
     DispatchQueue.main.async {
         let alert = NSAlert()
         alert.messageText = "Cannot drag this selection"
-        alert.informativeText = "\(missing.name) changed, moved or is unreadable. Check access and re-add it, or remove it from the selection."
+        alert.informativeText = "\(missing.name) is no longer available in the session snapshot spool. Re-add the file or remove it from the selection."
         alert.runModal()
     }
     return false
@@ -213,26 +213,31 @@ private func canOffer(_ items: [ClipItem]) -> Bool {
 
 struct MiniDragSource: NSViewRepresentable {
     let items: [ClipItem]
+    let shelf: Shelf
     let onClick: () -> Void
 
     func makeNSView(context: Context) -> DragSourceView {
-        DragSourceView(items: items, onClick: onClick)
+        DragSourceView(items: items, shelf: shelf, onClick: onClick)
     }
 
     func updateNSView(_ nsView: DragSourceView, context: Context) {
         nsView.items = items
+        nsView.shelf = shelf
         nsView.onClick = onClick
     }
 
     final class DragSourceView: NSView, NSDraggingSource {
         var items: [ClipItem]
+        weak var shelf: Shelf?
         var onClick: () -> Void
         private var snapshot: [ClipItem] = []
+        private var activeDragIDs: [UUID] = []
         private var mouseDownEvent: NSEvent?
         private var isDragging = false
 
-        init(items: [ClipItem], onClick: @escaping () -> Void) {
+        init(items: [ClipItem], shelf: Shelf, onClick: @escaping () -> Void) {
             self.items = items
+            self.shelf = shelf
             self.onClick = onClick
             super.init(frame: .zero)
         }
@@ -256,18 +261,21 @@ struct MiniDragSource: NSViewRepresentable {
         override func mouseDragged(with event: NSEvent) {
             guard !isDragging,
                   let mouseDownEvent,
+                  let shelf,
                   dragDistance(from: mouseDownEvent, to: event) >= 4,
                   !items.isEmpty else {
                 return
             }
-            guard snapshot == items, canOffer(snapshot) else {
+            guard snapshot == items, canOffer(snapshot, shelf: shelf) else {
                 self.mouseDownEvent = nil
                 isDragging = true
                 return
             }
             isDragging = true
+            activeDragIDs = snapshot.map(\.id)
+            shelf.beginDrag(ids: activeDragIDs)
             beginDraggingSession(
-                with: draggingItems(for: items, event: event),
+                with: draggingItems(for: snapshot, event: event),
                 event: event,
                 source: self
             )
@@ -286,6 +294,17 @@ struct MiniDragSource: NSViewRepresentable {
             sourceOperationMaskFor context: NSDraggingContext
         ) -> NSDragOperation {
             .copy
+        }
+
+        func draggingSession(
+            _ session: NSDraggingSession,
+            endedAt screenPoint: NSPoint,
+            operation: NSDragOperation
+        ) {
+            shelf?.endDrag(ids: activeDragIDs)
+            activeDragIDs = []
+            mouseDownEvent = nil
+            isDragging = false
         }
 
         private func dragDistance(from start: NSEvent, to current: NSEvent) -> CGFloat {
@@ -403,10 +422,11 @@ struct MiniDragSource: NSViewRepresentable {
 
 struct ClipTableView: NSViewRepresentable {
     let items: [ClipItem]
+    let shelf: Shelf
     let onRemove: (ClipItem) -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(items: items, onRemove: onRemove)
+        Coordinator(items: items, shelf: shelf, onRemove: onRemove)
     }
 
     func makeNSView(context: Context) -> NSScrollView {
@@ -415,6 +435,7 @@ struct ClipTableView: NSViewRepresentable {
         scrollView.borderType = .noBorder
 
         let tableView = DragTable()
+        tableView.shelf = shelf
         tableView.frame = scrollView.bounds
         tableView.autoresizingMask = [.width, .height]
         tableView.headerView = nil
@@ -447,8 +468,10 @@ struct ClipTableView: NSViewRepresentable {
             previous.indices.contains($0) ? previous[$0].id : nil
         } ?? []
         context.coordinator.items = items
+        context.coordinator.shelf = shelf
         context.coordinator.onRemove = onRemove
-        if let tableView = scrollView.documentView as? NSTableView {
+        if let tableView = scrollView.documentView as? DragTable {
+            tableView.shelf = shelf
             if let column = tableView.tableColumns.first {
                 column.width = scrollView.contentView.bounds.width
             }
@@ -459,13 +482,15 @@ struct ClipTableView: NSViewRepresentable {
     }
 
     final class DragTable: NSTableView {
+        weak var shelf: Shelf?
         var offered: [Int: ClipItem] = [:]
 
         override func canDragRows(with rowIndexes: IndexSet, at mouseDownPoint: NSPoint) -> Bool {
             offered.removeAll()
             guard let source = dataSource as? Coordinator,
+                  let shelf,
                   rowIndexes.allSatisfy(source.items.indices.contains),
-                  canOffer(rowIndexes.map { source.items[$0] }) else { return false }
+                  canOffer(rowIndexes.map { source.items[$0] }, shelf: shelf) else { return false }
             for row in rowIndexes { offered[row] = source.items[row] }
             return super.canDragRows(with: rowIndexes, at: mouseDownPoint)
         }
@@ -473,11 +498,14 @@ struct ClipTableView: NSViewRepresentable {
 
     final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         var items: [ClipItem]
+        weak var shelf: Shelf?
         var onRemove: (ClipItem) -> Void
         weak var tableView: NSTableView?
+        private var activeSessions: [ObjectIdentifier: [UUID]] = [:]
 
-        init(items: [ClipItem], onRemove: @escaping (ClipItem) -> Void) {
+        init(items: [ClipItem], shelf: Shelf, onRemove: @escaping (ClipItem) -> Void) {
             self.items = items
+            self.shelf = shelf
             self.onRemove = onRemove
         }
 
@@ -507,6 +535,30 @@ struct ClipTableView: NSViewRepresentable {
         ) -> NSPasteboardWriting? {
             guard let item = (tableView as? DragTable)?.offered[row] else { return nil }
             return item.url as NSURL
+        }
+
+        func tableView(
+            _ tableView: NSTableView,
+            draggingSession session: NSDraggingSession,
+            willBeginAt screenPoint: NSPoint,
+            forRowIndexes rowIndexes: IndexSet
+        ) {
+            let ids = rowIndexes.compactMap { (tableView as? DragTable)?.offered[$0]?.id }
+            activeSessions[ObjectIdentifier(session)] = ids
+            shelf?.beginDrag(ids: ids)
+        }
+
+        func tableView(
+            _ tableView: NSTableView,
+            draggingSession session: NSDraggingSession,
+            endedAt screenPoint: NSPoint,
+            operation: NSDragOperation
+        ) {
+            let key = ObjectIdentifier(session)
+            if let ids = activeSessions.removeValue(forKey: key) {
+                shelf?.endDrag(ids: ids)
+            }
+            (tableView as? DragTable)?.offered.removeAll()
         }
 
         func tableView(
@@ -560,7 +612,8 @@ final class ClipItemCell: NSTableCellView {
         removeButton.tag = row
         removeButton.target = target
         removeButton.action = #selector(ClipTableView.Coordinator.removeButtonClicked(_:))
-        toolTip = item.url.path
+        let formattedSize = ByteCountFormatter.string(fromByteCount: Int64(clamping: item.size), countStyle: .file)
+        toolTip = "\(item.name) — \(formattedSize) (\(item.method.rawValue) snapshot)"
     }
 
     private func setup() {
@@ -617,13 +670,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var fullPanel: FloatingPanel!
     var miniPanel: MiniPanel!
     var statusItem: NSStatusItem!
-    let shelf = Shelf()
+    var shelf: Shelf!
     private var listener: Listener?
+    private var gcTimer: Timer?
     var displayState: DisplayState = .hidden
     private var miniAnimationID = 0
     private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let endpoint: Endpoint
+        do {
+            endpoint = try Endpoint()
+        } catch {
+            NSApp.terminate(nil)
+            return
+        }
+        shelf = Shelf(layout: endpoint.layout)
+
         fullPanel = FloatingPanel(contentView: NSHostingView(rootView: EmptyView()))
         fullPanel.isReleasedWhenClosed = false
         fullPanel.onClose = { [weak self] in
@@ -688,13 +751,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             .store(in: &cancellables)
         do {
-            listener = try Listener(endpoint: Endpoint()) { [shelf] request in
-                let change = try Change(request)
-                return DispatchQueue.main.sync { shelf.commit(change) }
+            listener = try Listener(
+                endpoint: endpoint,
+                onAcquiredLock: { [shelf] in
+                    shelf?.startupRecovery()
+                }
+            ) { [layout = endpoint.layout, shelf] request in
+                let change = try Change(request, layout: layout)
+                return try DispatchQueue.main.sync { try shelf!.commit(change) }
             }
         } catch {
             NSApp.terminate(nil)
+            return
         }
+
+        gcTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+            self?.shelf.sweepRetired()
+            self?.shelf.sweepStagingOrphans()
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        gcTimer?.invalidate()
+        gcTimer = nil
+        listener = nil
+        shelf?.shutdownCleanup()
     }
 
     func configureMiniView(isInactive: Bool) {
@@ -939,7 +1020,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         return nil
     }
-
 }
 
 // Restrict the socket from the instant bind creates it.
