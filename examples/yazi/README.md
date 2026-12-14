@@ -22,8 +22,8 @@ for future sessions. No Lua setup, Swift clipboard helper or shell wrapper is ne
 
 The plugin snapshots paths once, sorts them by byte order and runs one
 `poros add -- PATH...` command with separate arguments. Use regular local
-file and folder URLs. A virtual or remote URL rejects the whole batch.
-Poros validates the batch and enforces the 20-entry shelf limit. The plugin
+file URLs (directories, virtual, and remote URLs reject the whole batch).
+Poros validates, snapshots, and enforces the 20-entry shelf limit. The plugin
 leaves selection intact and reports failures in Yazi. If the result is
 uncertain, check `poros list` before trying again. Only a user drag releases
 files to another app.

@@ -1,146 +1,46 @@
 import Combine
 import Foundation
 
-package enum Failure: Int32, Error, Codable {
-    case usage = 2, missing, denied, unavailable, incompatible, rejected, unknown
-
-    package var message: String {
-        switch self {
-        case .usage: return "Invalid arguments. See poros --help."
-        case .missing: return "Path or symlink target does not exist."
-        case .denied: return "Cannot access path."
-        case .unavailable: return "Poros service unavailable or unsafe endpoint."
-        case .incompatible: return "Incompatible Poros protocol."
-        case .rejected: return "Invalid request, unsupported file type or volume, or size limit exceeded."
-        case .unknown: return "Reply lost or invalid. Check poros list before retrying."
-        }
-    }
-}
-
-package enum Operation: String, Codable { case add, list, clear, show, hide, remove, status }
-
-package enum ServiceError: String, Error {
-    case starting = "Service starting or readiness timed out."
-    case busy = "Service busy."
-    case unsafe = "Unsafe endpoint or unexpected running application."
-    case launch = "Cannot locate or launch paired Poros.app. Check the installation."
-}
-
-package struct Request: Codable {
-    let v: Int
-    package let op: Operation
-    package let paths: [String]
-    let id: UUID?
-    let token: UUID
-
-    package static let limit = 128 * 1024
-
-    package static func stdinPaths(_ data: Data) throws -> [String] {
-        guard data.count <= limit else { throw Failure.rejected }
-        guard data.last == 0 else { throw Failure.usage }
-        let fields = data.dropLast().split(separator: 0, omittingEmptySubsequences: false)
-        guard fields.count <= 256 else { throw Failure.rejected }
-        return try fields.map {
-            guard !$0.isEmpty, let path = String(bytes: $0, encoding: .utf8) else { throw Failure.usage }
-            return path
-        }
-    }
-
-    package init(_ arguments: [String], cwd: String = FileManager.default.currentDirectoryPath) throws {
-        guard let first = arguments.first, let operation = Operation(rawValue: first) else {
-            throw Failure.usage
-        }
-        v = 2
-        token = UUID()
-        op = operation
-        var operands = arguments.dropFirst()
-        if op == .remove {
-            guard operands.count == 1, let value = UUID(uuidString: operands.first!) else { throw Failure.usage }
-            id = value
-            operands = []
-        } else {
-            id = nil
-        }
-        if (op == .list || op == .status) && operands == ["--json"] { operands = [] }
-        if op == .add {
-            if operands.first == "--" { operands = operands.dropFirst() }
-            else if operands.contains(where: { $0.hasPrefix("-") }) { throw Failure.usage }
-        }
-        guard !operands.contains("") else { throw Failure.usage }
-        paths = operands.map { $0.hasPrefix("/") ? $0 : cwd + "/" + $0 }
-        try validate()
-    }
-
-    func validate() throws {
-        guard v == 2 else { throw Failure.incompatible }
-        guard (op == .remove) == (id != nil), (op == .add) == !paths.isEmpty else { throw Failure.usage }
-        guard paths.count <= 256, paths.allSatisfy({
-            $0.hasPrefix("/") && !$0.utf8.contains(0) && $0.utf8.count < PATH_MAX
-        }) else { throw Failure.rejected }
-    }
-}
-
-package struct Reply: Codable {
-    var v = 2
-    var token: UUID?
-    var busy: Bool?
-    var failedIndex: Int?
-    package var ids: [UUID] = []
-    package var count = 0
-    package var running = true
-    package var error: Failure?
-    package var paths: [String] = []
-}
-
 package struct ClipItem: Identifiable, Equatable {
+    package let id: UUID
+    package let name: String
     package let url: URL
-    private let device: dev_t
-    private let inode: ino_t
-    package let id = UUID()
-    private let birth: timespec
+    package let size: UInt64
+    package let method: StageMethod
+    fileprivate let meta: VerifiedObjectMeta
+    package var activeDrags: Int = 0
+    package var lastDragEndedAt: Date?
 
-    static package func == (lhs: ClipItem, rhs: ClipItem) -> Bool { lhs.id == rhs.id }
+    package static func == (lhs: ClipItem, rhs: ClipItem) -> Bool { lhs.id == rhs.id }
 
-    func matches(_ other: ClipItem) -> Bool {
-        url == other.url && device == other.device && inode == other.inode
-            && birth.tv_sec == other.birth.tv_sec && birth.tv_nsec == other.birth.tv_nsec
+    package var listedItem: ListedItem {
+        ListedItem(id: id, name: name, size: size, method: method)
     }
-    package var name: String { url.lastPathComponent }
-
-    init(_ path: String) throws {
-        guard let resolved = realpath(path, nil) else {
-            throw errno == ENOENT || errno == ENOTDIR ? Failure.missing : Failure.denied
-        }
-        defer { free(resolved) }
-        var info = stat()
-        guard let name = String(validatingUTF8: resolved),
-              lstat(resolved, &info) == 0 else { throw Failure.denied }
-        var volume = statfs()
-        guard statfs(resolved, &volume) == 0 else { throw Failure.denied }
-        guard volume.f_flags & UInt32(MNT_LOCAL) != 0 else { throw Failure.rejected }
-        let kind = info.st_mode & S_IFMT
-        guard kind == S_IFREG || kind == S_IFDIR else { throw Failure.rejected }
-        guard access(resolved, kind == S_IFDIR ? R_OK | X_OK : R_OK) == 0 else {
-            throw Failure.denied
-        }
-        url = URL(fileURLWithPath: name, isDirectory: kind == S_IFDIR)
-        device = info.st_dev
-        inode = info.st_ino
-        birth = info.st_birthtimespec
-    }
-
-    package var available: Bool { (try? matches(ClipItem(url.path))) == true }
 }
 
-package struct PathFailure: Error {
-    package let failure: Failure
-    package let index: Int
+private struct RetiredItem {
+    let id: UUID
+    let name: String
+    let size: UInt64
+    let retiredAt: Date
+    var activeDrags: Int
+    var lastDragEndedAt: Date?
+}
+
+package struct ValidatedCandidate {
+    package let ref: StagedRef
+    package let meta: VerifiedObjectMeta
+}
+
+package struct ValidatedBatch {
+    package let batchId: UUID
+    package let candidates: [ValidatedCandidate]
 }
 
 package enum Change {
-    case list, clear, add([ClipItem]), remove(UUID), status, show, hide
+    case list, clear, add(ValidatedBatch), remove(UUID), status, show, hide
 
-    package init(_ request: Request) throws {
+    package init(_ request: Request, layout: SpoolLayout) throws {
         try request.validate()
         switch request.op {
         case .remove: self = .remove(request.id!)
@@ -150,49 +50,398 @@ package enum Change {
         case .list: self = .list
         case .clear: self = .clear
         case .add:
-            var seen = Set<URL>()
-            var batch: [ClipItem] = []
-            for (index, path) in request.paths.enumerated() {
-                do {
-                    let item = try ClipItem(path)
-                    if seen.insert(item.url).inserted { batch.append(item) }
-                } catch let failure as Failure {
-                    throw PathFailure(failure: failure, index: index)
-                }
+            guard let batchId = request.batchId, let objects = request.objects else {
+                throw Failure.rejected
             }
-            guard batch.count <= 20 else { throw Failure.rejected }
-            self = .add(batch)
+            let candidates = try Shelf.validateBatchOffMain(batchId: batchId, refs: objects, layout: layout)
+            self = .add(ValidatedBatch(batchId: batchId, candidates: candidates))
         }
     }
 }
 
 package final class Shelf: ObservableObject {
     @Published package private(set) var items: [ClipItem] = []
+    private var retired: [UUID: RetiredItem] = [:]
+
+    package let layout: SpoolLayout
+    package let policy: SpoolPolicy
     package var onVisibility: ((Bool) -> Void)?
     package var onNewItems: (() -> Void)?
 
-    package init() {}
-    package func clear() { items = [] }
-    package func remove(_ item: ClipItem) { items.removeAll { $0 == item } }
+    package init(layout: SpoolLayout, policy: SpoolPolicy = .defaultPolicy) {
+        self.layout = layout
+        self.policy = policy
+    }
 
-    package func commit(_ change: Change) -> Reply {
-        switch change {
-        case .status: return Reply(count: items.count)
-        case .show: onVisibility?(true)
-        case .hide: onVisibility?(false)
-        case .remove(let id):
-            guard let index = items.firstIndex(where: { $0.id == id }) else { return Reply(error: .missing) }
-            items.remove(at: index)
-        case .list: return Reply(ids: items.map(\.id), paths: items.map { $0.url.path })
-        case .clear: clear()
-        case .add(let batch):
-            let batch = batch.map { candidate in
-                items.first(where: { $0.matches(candidate) }) ?? candidate
-            }
-            let seen = Set(batch.map(\.url))
-            items = Array((batch + items.filter { !seen.contains($0.url) }).prefix(20))
-            onNewItems?()
+    package var activeBytes: UInt64 {
+        items.reduce(0) { $0 + $1.size }
+    }
+
+    package var retiredBytes: UInt64 {
+        retired.values.reduce(0) { $0 + $1.size }
+    }
+
+    package var retiredCount: Int {
+        retired.count
+    }
+
+    package static func validateBatchOffMain(
+        batchId: UUID,
+        refs: [StagedRef],
+        layout: SpoolLayout
+    ) throws -> [ValidatedCandidate] {
+        let stagingFD: Int32
+        let stagingDev: dev_t
+        do {
+            (stagingFD, stagingDev) = try openVerifiedDir(path: layout.stagingDir)
+        } catch {
+            throw Failure.rejected
         }
-        return Reply()
+        defer { close(stagingFD) }
+
+        let batchFD = try openVerifiedSubdir(parentFD: stagingFD, name: batchId.uuidString, expectedDev: stagingDev)
+        defer { close(batchFD) }
+
+        var seenIds = Set<UUID>()
+        var results: [ValidatedCandidate] = []
+        for (index, ref) in refs.enumerated() {
+            guard seenIds.insert(ref.objectId).inserted else {
+                throw PathFailure(failure: .rejected, index: index)
+            }
+            do {
+                let objFD = try openVerifiedSubdir(
+                    parentFD: batchFD,
+                    name: ref.objectId.uuidString,
+                    expectedDev: stagingDev
+                )
+                defer { close(objFD) }
+                let meta = try verifyStagedObject(
+                    dirFD: objFD,
+                    filename: ref.filename,
+                    expectedSize: ref.size,
+                    expectedDev: stagingDev
+                )
+                results.append(ValidatedCandidate(ref: ref, meta: meta))
+            } catch let failure as Failure {
+                throw PathFailure(failure: failure, index: index)
+            }
+        }
+        return results
+    }
+
+    package func startupRecovery(now: Date = Date()) {
+        try? layout.ensureSpoolDirs()
+        sweepStagingOrphans(now: now, ignoreLocklessGrace: false)
+
+        guard let (objectsFD, objectsDev) = try? openVerifiedDir(path: layout.objectsDir) else { return }
+        defer { close(objectsFD) }
+        let scanFD = dup(objectsFD)
+        guard scanFD >= 0, let dir = fdopendir(scanFD) else {
+            if scanFD >= 0 { close(scanFD) }
+            return
+        }
+        defer { closedir(dir) }
+
+        while let entry = readdir(dir) {
+            let name = entryName(entry)
+            if name == "." || name == ".." { continue }
+            removeChildDirSafely(parentFD: objectsFD, name: name, expectedDev: objectsDev, maxDepth: 1)
+        }
+    }
+
+    package func sweepStagingOrphans(now: Date = Date(), ignoreLocklessGrace: Bool = false) {
+        guard let (stagingFD, stagingDev) = try? openVerifiedDir(path: layout.stagingDir) else { return }
+        defer { close(stagingFD) }
+        let scanFD = dup(stagingFD)
+        guard scanFD >= 0, let dir = fdopendir(scanFD) else {
+            if scanFD >= 0 { close(scanFD) }
+            return
+        }
+        defer { closedir(dir) }
+
+        while let entry = readdir(dir) {
+            let name = entryName(entry)
+            if name == "." || name == ".." { continue }
+            let subFD = openat(stagingFD, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+            guard subFD >= 0 else {
+                removeChildDirSafely(parentFD: stagingFD, name: name, expectedDev: stagingDev, maxDepth: 0)
+                continue
+            }
+            var dirInfo = stat()
+            guard fstat(subFD, &dirInfo) == 0,
+                  (dirInfo.st_mode & S_IFMT) == S_IFDIR,
+                  dirInfo.st_uid == geteuid(),
+                  dirInfo.st_dev == stagingDev else {
+                close(subFD)
+                continue
+            }
+
+            let lockFD = openat(subFD, ".lock", O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+            if lockFD >= 0 {
+                let locked = flock(lockFD, LOCK_EX | LOCK_NB) == 0
+                close(lockFD)
+                close(subFD)
+                if locked {
+                    removeChildDirSafely(parentFD: stagingFD, name: name, expectedDev: stagingDev, maxDepth: 2)
+                }
+            } else {
+                close(subFD)
+                let mtime = Date(
+                    timeIntervalSince1970: TimeInterval(dirInfo.st_mtimespec.tv_sec)
+                        + TimeInterval(dirInfo.st_mtimespec.tv_nsec) / 1_000_000_000
+                )
+                if ignoreLocklessGrace || now.timeIntervalSince(mtime) >= policy.stagingLocklessGrace {
+                    removeChildDirSafely(parentFD: stagingFD, name: name, expectedDev: stagingDev, maxDepth: 2)
+                }
+            }
+        }
+    }
+
+    package func sweepRetired(now: Date = Date()) {
+        guard !retired.isEmpty else { return }
+        guard let (objectsFD, objectsDev) = try? openVerifiedDir(path: layout.objectsDir) else { return }
+        defer { close(objectsFD) }
+
+        for id in Array(retired.keys) {
+            guard let entry = retired[id], entry.activeDrags == 0 else { continue }
+            let anchor = max(entry.retiredAt, entry.lastDragEndedAt ?? .distantPast)
+            if now.timeIntervalSince(anchor) >= policy.retentionGrace {
+                removeChildDirSafely(
+                    parentFD: objectsFD,
+                    name: id.uuidString,
+                    expectedDev: objectsDev,
+                    maxDepth: 1
+                )
+                retired.removeValue(forKey: id)
+            }
+        }
+    }
+
+    package func shutdownCleanup() {
+        items = []
+        retired.removeAll()
+        if let (objectsFD, objectsDev) = try? openVerifiedDir(path: layout.objectsDir) {
+            defer { close(objectsFD) }
+            let scanFD = dup(objectsFD)
+            if scanFD >= 0, let dir = fdopendir(scanFD) {
+                while let entry = readdir(dir) {
+                    let name = entryName(entry)
+                    if name == "." || name == ".." { continue }
+                    removeChildDirSafely(parentFD: objectsFD, name: name, expectedDev: objectsDev, maxDepth: 1)
+                }
+                closedir(dir)
+            } else if scanFD >= 0 {
+                close(scanFD)
+            }
+        }
+        sweepStagingOrphans()
+    }
+
+    private func retireItem(_ item: ClipItem, at date: Date) {
+        retired[item.id] = RetiredItem(
+            id: item.id,
+            name: item.name,
+            size: item.size,
+            retiredAt: date,
+            activeDrags: item.activeDrags,
+            lastDragEndedAt: item.lastDragEndedAt
+        )
+    }
+
+    package func clear(now: Date = Date()) {
+        for item in items {
+            retireItem(item, at: now)
+        }
+        items = []
+    }
+
+    package func remove(_ item: ClipItem, now: Date = Date()) {
+        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        let removed = items.remove(at: index)
+        retireItem(removed, at: now)
+    }
+
+    package func beginDrag(ids: [UUID]) {
+        for id in ids {
+            if let idx = items.firstIndex(where: { $0.id == id }) {
+                items[idx].activeDrags += 1
+            } else if var retiredEntry = retired[id] {
+                retiredEntry.activeDrags += 1
+                retired[id] = retiredEntry
+            }
+        }
+    }
+
+    package func endDrag(ids: [UUID], now: Date = Date()) {
+        for id in ids {
+            if let idx = items.firstIndex(where: { $0.id == id }) {
+                items[idx].activeDrags = max(0, items[idx].activeDrags - 1)
+                items[idx].lastDragEndedAt = now
+            } else if var retiredEntry = retired[id] {
+                retiredEntry.activeDrags = max(0, retiredEntry.activeDrags - 1)
+                retiredEntry.lastDragEndedAt = now
+                retired[id] = retiredEntry
+            }
+        }
+    }
+
+    package func canOffer(_ candidates: [ClipItem]) -> ClipItem? {
+        guard !candidates.isEmpty else { return nil }
+        guard let (objectsFD, objectsDev) = try? openVerifiedDir(path: layout.objectsDir) else {
+            return candidates.first
+        }
+        defer { close(objectsFD) }
+
+        for candidate in candidates {
+            guard let objFD = try? openVerifiedSubdir(
+                parentFD: objectsFD,
+                name: candidate.id.uuidString,
+                expectedDev: objectsDev
+            ) else {
+                return candidate
+            }
+            defer { close(objFD) }
+            guard let meta = try? verifyStagedObject(
+                dirFD: objFD,
+                filename: candidate.name,
+                expectedSize: candidate.size,
+                expectedDev: objectsDev
+            ), meta == candidate.meta else {
+                return candidate
+            }
+        }
+        return nil
+    }
+
+    package func commit(_ change: Change, now: Date = Date()) throws -> Reply {
+        switch change {
+        case .status:
+            return Reply(count: items.count)
+        case .show:
+            onVisibility?(true)
+            return Reply(count: items.count)
+        case .hide:
+            onVisibility?(false)
+            return Reply(count: items.count)
+        case .remove(let id):
+            guard let index = items.firstIndex(where: { $0.id == id }) else {
+                return Reply(error: .missing)
+            }
+            let removed = items.remove(at: index)
+            retireItem(removed, at: now)
+            return Reply(count: items.count)
+        case .list:
+            return Reply(items: items.map(\.listedItem), count: items.count)
+        case .clear:
+            clear(now: now)
+            return Reply(count: 0)
+        case .add(let batch):
+            return try commitAdd(batch, now: now)
+        }
+    }
+
+    private func commitAdd(_ batch: ValidatedBatch, now: Date) throws -> Reply {
+        sweepRetired(now: now)
+        sweepStagingOrphans(now: now)
+
+        var batchBytes: UInt64 = 0
+        for (index, candidate) in batch.candidates.enumerated() {
+            if items.contains(where: { $0.id == candidate.ref.objectId })
+                || retired[candidate.ref.objectId] != nil {
+                throw PathFailure(failure: .rejected, index: index)
+            }
+            let (next, overflow) = batchBytes.addingReportingOverflow(candidate.meta.size)
+            guard !overflow else { throw Failure.rejected }
+            batchBytes = next
+        }
+
+        let currentUsed = activeBytes + retiredBytes
+        let (projected, overflow) = currentUsed.addingReportingOverflow(batchBytes)
+        guard !overflow, projected <= policy.maxTotalBytes else {
+            throw Failure.rejected
+        }
+
+        try layout.ensureSpoolDirs()
+        let (stagingFD, stagingDev) = try openVerifiedDir(path: layout.stagingDir)
+        defer { close(stagingFD) }
+        let (objectsFD, objectsDev) = try openVerifiedDir(path: layout.objectsDir, expectedDev: stagingDev)
+        defer { close(objectsFD) }
+        let batchFD = try openVerifiedSubdir(parentFD: stagingFD, name: batch.batchId.uuidString, expectedDev: stagingDev)
+        defer { close(batchFD) }
+
+        var movedIds: [UUID] = []
+        func rollbackMoves() {
+            for prev in movedIds.reversed() {
+                let prevName = prev.uuidString
+                _ = prevName.withCString { renameat(objectsFD, $0, batchFD, $0) }
+            }
+        }
+
+        for candidate in batch.candidates {
+            let name = candidate.ref.objectId.uuidString
+            let rc = name.withCString { renameat(batchFD, $0, objectsFD, $0) }
+            guard rc == 0 else {
+                rollbackMoves()
+                throw Failure.unavailable
+            }
+            movedIds.append(candidate.ref.objectId)
+        }
+
+        var admitted: [ClipItem] = []
+        for (index, candidate) in batch.candidates.enumerated() {
+            do {
+                let objFD = try openVerifiedSubdir(
+                    parentFD: objectsFD,
+                    name: candidate.ref.objectId.uuidString,
+                    expectedDev: objectsDev
+                )
+                defer { close(objFD) }
+                let verified = try verifyStagedObject(
+                    dirFD: objFD,
+                    filename: candidate.ref.filename,
+                    expectedSize: candidate.meta.size,
+                    expectedDev: objectsDev
+                )
+                guard verified == candidate.meta else {
+                    rollbackMoves()
+                    throw PathFailure(failure: .rejected, index: index)
+                }
+                let objectPath = layout.objectsDir
+                    + "/" + candidate.ref.objectId.uuidString
+                    + "/" + candidate.ref.filename
+                admitted.append(ClipItem(
+                    id: candidate.ref.objectId,
+                    name: candidate.ref.filename,
+                    url: URL(fileURLWithPath: objectPath, isDirectory: false),
+                    size: verified.size,
+                    method: candidate.ref.method,
+                    meta: verified
+                ))
+            } catch let error as PathFailure {
+                rollbackMoves()
+                throw error
+            } catch let failure as Failure {
+                rollbackMoves()
+                throw PathFailure(failure: failure, index: index)
+            }
+        }
+
+        removeChildDirSafely(
+            parentFD: stagingFD,
+            name: batch.batchId.uuidString,
+            expectedDev: stagingDev,
+            maxDepth: 2
+        )
+
+        var combined = admitted + items
+        if combined.count > policy.maxShelfEntries {
+            for evicted in combined.dropFirst(policy.maxShelfEntries) {
+                retireItem(evicted, at: now)
+            }
+            combined = Array(combined.prefix(policy.maxShelfEntries))
+        }
+        items = combined
+        onNewItems?()
+        return Reply(count: items.count)
     }
 }

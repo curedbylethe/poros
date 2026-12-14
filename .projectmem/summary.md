@@ -1,6 +1,6 @@
 # projectmem - poros
 
-_Last updated: 2026-12-13_
+_Last updated: 2026-12-14_
 
 ## Project purpose
 **[日本語のドキュメントは README_ja.md にあります →](README_ja.md)**
@@ -27,19 +27,19 @@ _Last updated: 2026-12-13_
 ## Decisions
 - Use the researched per-user Unix stream socket for the local CLI slice. Keep existing unsandboxed build with a new bundle ID, no FDA requirement and no clipboard input. Receiver access remains unproven.
 - Maintainer approved local prototype only on existing unsandboxed UID-only socket. No new grants. Release blocked on authority decision and FDA-off recipient hashes.
-- Issue #3 local packaging uses a signed nested poros-cli and PATH symlink. Keep protocol v2 and UID-only prototype constraints. Helix uses constant commands only.
+- Adopt Candidate E (CLI-owned APFS snapshot staging, Protocol v3, 30s grace, 128 MiB copy cap, 1 GiB quota, filename/descriptor list). Keep Poros.app packaging, zero GUI entitlements/FDA, and Helix constant commands. Same-UID socket auth and Appendix B hashes remain release-blocking. [Sources/PorosCore/]
 
 ## Notes
-- Improve mini window count badge
-- Adjust mini window content spacing
-- Keep mini window visible with full window
-- Expand README and add llms.txt
-- Add cross-language README links near the top
-- Correct yazi integration docs
-- Ship yazi integration files in examples/yazi
-- Sync CLAUDE.md and AGENTS.md with the implementation
-- Sign the app with a stable identity for macOS 27.2 file drags
-- Merge: Keep both Poros panels visible across Spaces and full-screen apps
+- gotcha: Sandboxed macOS app sees confstr(_CS_DARWIN_USER_TEMP_DIR) as its container temp, not unsandboxed user temp; a sandboxed GUI cannot reach the current unsandboxed CLI Unix socket by the same path.
+- gotcha: On macOS 27, ad-hoc sandboxed app App Group containerURL resolves but writes fail EPERM; ad-hoc wired signing has only a cdhash designated requirement, so team-anchored XPC/audit-token peer identity needs a real signing identity.
+- gotcha: Launch Services document-open sandbox extension grants content read and covers directory descendants, but grants follow the path across regular-file replacement; symlink swap and retained POSIX-denied files remain denied. Security-scoped bookmarks follow inode/rename and are revoked by...
+- Decision record verification/decision-record.md documents issue #1 authority gates: path-only IPC still fails for sandboxed content access and same-account socket trust; recommended signed sandboxed GUI with OS-mediated grants remains pending maintainer approval. Native recipient receipt with... [verification/decision-record.md]
+- gotcha: macOS TCC can make access(R_OK) return 0 while open() fails EPERM; Shelf admission and GUI drag validation using access/metadata are not content-read authority. access-check helper reproduces the divergence.
+- gotcha: Sandboxed app Launch Services document-open reads Desktop/Documents/Downloads without FDA (cold/warm, exact hashes), but sender is unauthenticated, sender completion is not admission ack, implicit grant follows path replacement and stopAccessing does not revoke it.
+- Protected-file follow-up recorded in verification/decision-record.md: maintainer-reported unsandboxed admission/no-prompt + protected drag failure + /private/tmp success; automated sandboxed doc-open protected reads passed; native drag recipient hashes still manual/unverified. Production files... [verification/decision-record.md]
+- Spool-probe feasibility (verification/spool-probe/) verified CLI fclonefileat staging for Desktop/Documents/Downloads without FDA, GUI TCC, bookmarks, App Groups, or paid signing; interactive native drag hashes remain manual in Appendix B. [verification/decision-record.md]
+- gotcha: open/openat without O_NONBLOCK hangs indefinitely on a FIFO before fstat runs; also unsandboxed ad-hoc CLI under launchd triggers tccd AUTHREQ_PROMPTING for Desktop instead of immediate EPERM. [verification/spool-probe/SpoolCommon.swift:235]
+- gotcha: xctest default umask(0o022) races bind() vs chmod(0o600) in concurrent cold-start tests unless umask(0o077) is set like PorosGUI; Launch Services also needs ~0.25s settle after pkill -x Poros before immediate cold relaunch. [Tests/PorosCoreTests/PorosTests.swift:309]
 
 ## Key files
 - `Sources/QuickDrop/main.swift`

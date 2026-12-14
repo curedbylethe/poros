@@ -1,17 +1,20 @@
 # Poros
 
-Poros is a local macOS file shelf. The CLI starts the menu bar GUI on add or show. The app keeps up to 20 resolved paths in memory. It does not monitor the general clipboard.
+Poros is a local macOS copy-only file shelf using CLI-owned APFS snapshot staging. The CLI opens regular local files, stages snapshots (`fclonefileat` or bounded `128 MiB` fallback copy), and sends Protocol v3 object descriptors to the menu bar GUI (which starts only on `add` or `show`). The shelf keeps up to 20 active entries in memory (and `30 s` post-drag/removal retention within a `1 GiB` logical quota) without monitoring the general clipboard.
 
 - [Build, commands, IPC, security and manual checks](README.md)
 - [Japanese guide](README_ja.md)
-- [CLI and launch](Sources/poros/main.swift)
-- [Requests, validation and state](Sources/PorosCore/Shelf.swift)
+- [CLI staging and launch](Sources/poros/main.swift)
+- [Snapshot spool and descriptor validation](Sources/PorosCore/Spool.swift)
+- [Protocol v3 types](Sources/PorosCore/Protocol.swift)
+- [Shelf lifecycle and admission](Sources/PorosCore/Shelf.swift)
 - [Per-user Unix socket](Sources/PorosCore/Socket.swift)
 - [Native panels and dragging](Sources/QuickDrop/main.swift)
-- [Core tests](Tests/PorosCoreTests/PorosTests.swift)
+- [Core and spool tests](Tests/PorosCoreTests/)
 - [Local installer for Poros.app and the poros symlink](install.sh)
 - [Yazi plugin and keybindings](examples/yazi/README.md)
 - [Static shell completions](examples/completions/)
-- [Prototype restrictions and receipt checks](verification/README.md)
+- [Prototype restrictions, benchmarks and receipt checks](verification/README.md)
+- [Architecture decision record](verification/decision-record.md)
 
-Use only disposable local data. UID checks and bundle paths do not authenticate code. Admission does not prove recipient access. Issues #1 and #2 remain open.
+Use only disposable local files. UID checks and ad-hoc bundle paths do not authenticate same-account code. Automated staging checks pass; human Appendix B native drag verification remains pending.

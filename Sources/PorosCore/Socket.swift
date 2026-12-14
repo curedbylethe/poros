@@ -5,22 +5,17 @@ private func require(_ condition: Bool) throws {
 }
 
 package struct Endpoint {
-    let path: String
+    package let layout: SpoolLayout
+    package var path: String { layout.ipcPath }
 
     package init() throws {
-        var buffer = [CChar](repeating: 0, count: Int(PATH_MAX))
-        let count = confstr(_CS_DARWIN_USER_TEMP_DIR, &buffer, buffer.count)
-        try require(count > 0 && count <= buffer.count)
-        try self.init(directory: String(cString: buffer) + "poros")
+        self.layout = try SpoolLayout()
+        try layout.ensureRoot()
     }
 
-    init(directory: String) throws {
-        try require(mkdir(directory, 0o700) == 0 || errno == EEXIST)
-        var info = stat()
-        guard lstat(directory, &info) == 0 && info.st_uid == geteuid()
-            && info.st_mode & (S_IFMT | 0o777) == S_IFDIR | 0o700 else { throw ServiceError.unsafe }
-        path = directory + "/ipc"
-        try require(path.utf8.count < MemoryLayout.size(ofValue: sockaddr_un().sun_path))
+    package init(directory: String) throws {
+        self.layout = try SpoolLayout(directory: directory)
+        try layout.ensureRoot()
     }
 
     func lock(_ suffix: String = ".lock") throws -> Int32? {
@@ -75,8 +70,11 @@ package struct Endpoint {
         return nil
     }
 
-    package func send(_ request: Request, verify: (Int32) throws -> Void = { _ in },
-                      launch: () throws -> Void) throws -> Reply {
+    package func send(
+        _ request: Request,
+        verify: (Int32) throws -> Void = { _ in },
+        launch: () throws -> Void
+    ) throws -> Reply {
         try request.validate()
         let bytes = try frame(request)
         let deadline = ProcessInfo.processInfo.systemUptime + 6
@@ -91,20 +89,26 @@ package struct Endpoint {
                 do {
                     try channel.write(bytes)
                     reply = try channel.read()
-                } catch Failure.incompatible { throw Failure.incompatible }
-                catch { throw Failure.unknown }
+                } catch Failure.incompatible {
+                    throw Failure.incompatible
+                } catch {
+                    throw Failure.unknown
+                }
                 guard reply.v == request.v else { throw Failure.incompatible }
                 if reply.error == .incompatible { throw Failure.incompatible }
                 if reply.busy == true { throw ServiceError.busy }
                 guard reply.token == request.token else { throw Failure.unknown }
                 if let error = reply.error {
-                    if let index = reply.failedIndex, request.paths.indices.contains(index) {
+                    if let index = reply.failedIndex, request.objects?.indices.contains(index) == true {
                         throw PathFailure(failure: error, index: index)
                     }
                     throw error
                 }
-                guard reply.paths.count == reply.ids.count, reply.paths.count <= 20,
-                      (0...20).contains(reply.count) else { throw Failure.unknown }
+                guard reply.items.count <= SpoolPolicy.defaultPolicy.maxShelfEntries,
+                      (0...SpoolPolicy.defaultPolicy.maxShelfEntries).contains(reply.count),
+                      reply.items.allSatisfy({ SpoolLayout.isValidFilename($0.name) }) else {
+                    throw Failure.unknown
+                }
                 return reply
             }
             if launchLock == nil, let starter = try lock(".launch") {
@@ -148,7 +152,11 @@ struct Channel {
             && fcntl(fd, F_SETFL, O_NONBLOCK) == 0)
     }
 
-    private func transfer(_ buffer: UnsafeRawBufferPointer, writing: Bool, deadline: Double = ProcessInfo.processInfo.systemUptime + 4) throws {
+    private func transfer(
+        _ buffer: UnsafeRawBufferPointer,
+        writing: Bool,
+        deadline: Double = ProcessInfo.processInfo.systemUptime + 4
+    ) throws {
         var offset = 0
         var event = pollfd(fd: fd, events: Int16(writing ? POLLOUT : POLLIN), revents: 0)
         while offset < buffer.count {
@@ -179,7 +187,7 @@ struct Channel {
         try body.withUnsafeMutableBytes { try transfer(.init($0), writing: false, deadline: deadline) }
         guard String(data: body, encoding: .utf8) != nil, !body.contains(0) else { throw Failure.rejected }
         let decoder = JSONDecoder()
-        guard try decoder.decode(Version.self, from: body).v == 2 else { throw Failure.incompatible }
+        guard try decoder.decode(Version.self, from: body).v == protocolVersion else { throw Failure.incompatible }
         return try decoder.decode(T.self, from: body)
     }
 }
@@ -187,7 +195,11 @@ struct Channel {
 package final class Listener {
     private let source: DispatchSourceRead
 
-    package init(endpoint: Endpoint, handle: @escaping (Request) throws -> Reply) throws {
+    package init(
+        endpoint: Endpoint,
+        onAcquiredLock: (() -> Void)? = nil,
+        handle: @escaping (Request) throws -> Reply
+    ) throws {
         guard let owner = try endpoint.lock() else { throw Failure.unavailable }
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         do {
@@ -204,6 +216,8 @@ package final class Listener {
             close(owner)
             throw error
         }
+
+        onAcquiredLock?()
 
         let slots = DispatchSemaphore(value: 8)
         source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: DispatchQueue(label: "poros.accept"))

@@ -4,7 +4,7 @@ import PorosCore
 let usage = """
 poros add [--] PATH... | poros add --stdin0
 poros show | hide | clear | remove ID
-poros list [--json]     Paths, or objects with id and path
+poros list [--json]     Staged names, or objects with id, name, size and method
 poros status [--json]   Service state and item count
 poros help | --help | --version
 """
@@ -79,32 +79,71 @@ struct Status: Encodable {
 }
 
 var operation = "arguments"
-var paths: [String] = []
+var rawPaths: [String] = []
+let cwd = FileManager.default.currentDirectoryPath
+
 do {
-    var args = try (1..<Int(CommandLine.argc)).map { index -> String in
+    let args = try (1..<Int(CommandLine.argc)).map { index -> String in
         guard let arg = String(validatingUTF8: CommandLine.unsafeArgv[index]!) else { throw Failure.usage }
         if index == 1, PorosCore.Operation(rawValue: arg) != nil { operation = arg }
         return arg
     }
     switch args {
     case ["help"], ["--help"]: print(usage)
-    case ["--version"]: print("poros 0.2")
+    case ["--version"]: print("poros 0.3")
     default:
-        let detailed = args.count == 2 && args.last == "--json"
-        if args == ["add", "--stdin0"] { args = ["add", "--"] + (try readPaths()) }
-        let request = try Request(args)
-        paths = request.paths
-        let app = try pairedApp()
-        let reply = try Endpoint().send(request, verify: { try verify($0, app: app) }, launch: { try launch(app) })
-        switch request.op {
-        case .list:
-            if detailed {
-                print(try json(zip(reply.ids, reply.paths).map { ["id": $0.uuidString, "path": $1] }))
-            } else { print(try json(reply.paths)) }
-        case .status:
-            let state = reply.running ? "running" : "stopped"
-            print(detailed ? try json(Status(state: state, count: reply.count)) : "\(state) \(reply.count)")
-        default: break
+        if args.first == "add" {
+            if args == ["add", "--stdin0"] {
+                rawPaths = try readPaths()
+            } else {
+                rawPaths = try Request.parseAddOperands(args.dropFirst())
+            }
+            let sources = try SpoolStager.openAndValidateSources(rawPaths, cwd: cwd, policy: .defaultPolicy)
+            let app: URL
+            let endpoint: Endpoint
+            do {
+                app = try pairedApp()
+                endpoint = try Endpoint()
+            } catch {
+                for src in sources { close(src.fd) }
+                throw error
+            }
+            let batch = try SpoolStager.stageBatch(sources: sources, layout: endpoint.layout, policy: .defaultPolicy)
+            let request = try Request(op: .add, batchId: batch.batchId, objects: batch.refs)
+            do {
+                _ = try endpoint.send(request, verify: { try verify($0, app: app) }, launch: { try launch(app) })
+                batch.cleanup()
+            } catch Failure.unknown {
+                // Reply lost: GUI may have committed or still be validating; leave staging cleanup to GC.
+                batch.releaseLockOnly()
+                throw Failure.unknown
+            } catch let pathError as PathFailure {
+                batch.cleanup()
+                let mappedIndex = batch.operandIndices.indices.contains(pathError.index)
+                    ? batch.operandIndices[pathError.index] : pathError.index
+                throw PathFailure(failure: pathError.failure, index: mappedIndex, timedOut: pathError.timedOut)
+            } catch {
+                batch.cleanup()
+                throw error
+            }
+        } else {
+            let detailed = args.count == 2 && args.last == "--json"
+            let request = try Request(nonAddArguments: args)
+            let app = try pairedApp()
+            let reply = try Endpoint().send(request, verify: { try verify($0, app: app) }, launch: { try launch(app) })
+            switch request.op {
+            case .list:
+                if detailed {
+                    print(try json(reply.items))
+                } else {
+                    print(try json(reply.items.map(\.name)))
+                }
+            case .status:
+                let state = reply.running ? "running" : "stopped"
+                print(detailed ? try json(Status(state: state, count: reply.count)) : "\(state) \(reply.count)")
+            default:
+                break
+            }
         }
     }
 } catch {
@@ -113,8 +152,12 @@ do {
     var message = (error as? ServiceError)?.rawValue ?? failure.message
     if operation == "remove" && failure == .missing { message = "Unknown shelf ID." }
     if let pathError {
-        let path = paths[pathError.index]
-        message += " " + path.unicodeScalars.map { $0.escaped(asASCII: true) }.joined()
+        if pathError.timedOut { message += " (timed out waiting for folder permission)" }
+        if rawPaths.indices.contains(pathError.index) {
+            let raw = rawPaths[pathError.index]
+            let abs = raw.hasPrefix("/") ? raw : (cwd + "/" + raw)
+            message += " " + abs.unicodeScalars.map { $0.escaped(asASCII: true) }.joined()
+        }
     }
     fputs("poros: \(operation): \(message)\n", stderr)
     exit(failure.rawValue)

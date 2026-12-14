@@ -36,6 +36,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as tmp:
     if mode == ["--limit"]:
         names.extend(map(str, range(16)))
     paths = sorted(str(files / name) for name in names)
+    sorted_names = [Path(p).name for p in paths]
     for path in paths:
         Path(path).touch()
     if mode == ["--denied"]:
@@ -94,14 +95,16 @@ if os.path.exists(os.environ["CALLS"] + ".fail"):
             while not before and time.monotonic() < deadline:
                 send(b"", 0.25)
                 before = shelf()
-            assert len(before) == 1 and before[0] in paths, before
+            assert len(before) == 1 and before[0] in sorted_names, before
             send(b"\x01")
             screen = send(b";p", 4)
             if mode != ["--live"]:
                 reason = b"access" if mode == ["--denied"] else b"limit"
                 assert reason in screen and shelf() == before, (shelf(), reason in screen)
-                paths = before
-            assert shelf() == paths, shelf()
+                expected_shelf = before
+            else:
+                expected_shelf = sorted_names + before
+            assert shelf() == expected_shelf, (shelf(), expected_shelf)
         else:
             send(b";p")
             assert len(calls()) == 1 and calls()[0] in [["add", "--", p] for p in paths], calls()
@@ -117,7 +120,7 @@ if os.path.exists(os.environ["CALLS"] + ".fail"):
         send(b";c")
         send(b"n")
         if live:
-            if shelf() != paths:
+            if shelf() != expected_shelf:
                 sys.exit("Unexpected shelf contents. Clear cancelled.")
         else:
             assert calls()[3:] == [["show"], ["hide"]], calls()
