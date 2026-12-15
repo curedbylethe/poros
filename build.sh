@@ -2,6 +2,7 @@
 set -e
 cd "$(dirname "$0")"
 
+swift Tools/generate-assets.swift
 swift build -c release
 
 APP=build/Poros.app
@@ -19,6 +20,7 @@ mkdir -p "$APP/Contents/Resources"
 cp Info.plist "$APP/Contents/"
 cp .build/release/PorosGUI "$APP/Contents/MacOS/Poros"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/"
+cp Resources/ObliqueCutTemplate.png Resources/ObliqueCutTemplate@2x.png "$APP/Contents/Resources/"
 
 cp LICENSE "$APP/Contents/Resources/"
 cp .build/release/poros "$APP/Contents/MacOS/poros-cli"

@@ -1,9 +1,7 @@
-import PorosCore
 import AppKit
 import Combine
+import PorosCore
 import QuartzCore
-import SwiftUI
-import UniformTypeIdentifiers
 
 final class FloatingPanel: NSPanel {
     var onClose: (() -> Void)?
@@ -11,8 +9,8 @@ final class FloatingPanel: NSPanel {
 
     init(contentView: NSView) {
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: 360, height: 420),
-            styleMask: [.titled, .closable, .resizable, .nonactivatingPanel],
+            contentRect: NSRect(x: 0, y: 0, width: 320, height: 260),
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
@@ -20,8 +18,12 @@ final class FloatingPanel: NSPanel {
         level = .floating
         isFloatingPanel = true
         hidesOnDeactivate = false
+        isReleasedWhenClosed = false
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        isMovableByWindowBackground = false
         self.contentView = contentView
-        center()
     }
 
     override var canBecomeKey: Bool { true }
@@ -31,15 +33,21 @@ final class FloatingPanel: NSPanel {
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if event.modifierFlags.contains(.command),
-           event.charactersIgnoringModifiers == "q" {
-            NSApp.terminate(nil)
-            return true
-        }
-        if event.modifierFlags.contains(.command),
-           event.charactersIgnoringModifiers == "a" {
-            onSelectAll?()
-            return true
+        let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        if modifiers == .command, let key = event.charactersIgnoringModifiers?.lowercased() {
+            switch key {
+            case "q":
+                NSApp.terminate(nil)
+                return true
+            case "a":
+                onSelectAll?()
+                return true
+            case "w":
+                close()
+                return true
+            default:
+                break
+            }
         }
         return super.performKeyEquivalent(with: event)
     }
@@ -48,17 +56,19 @@ final class FloatingPanel: NSPanel {
 final class MiniPanel: NSPanel {
     init(contentView: NSView) {
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: 240, height: 76),
+            contentRect: NSRect(x: 0, y: 0, width: 235, height: 49),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
+        title = "Poros"
         level = .floating
         isFloatingPanel = true
         hidesOnDeactivate = false
+        isReleasedWhenClosed = false
         isOpaque = false
         backgroundColor = .clear
-        hasShadow = true
+        hasShadow = false
         isMovableByWindowBackground = false
         self.contentView = contentView
     }
@@ -66,598 +76,13 @@ final class MiniPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if event.modifierFlags.contains(.command),
-           event.charactersIgnoringModifiers == "q" {
+        let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        if modifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "q" {
             NSApp.terminate(nil)
             return true
         }
         return super.performKeyEquivalent(with: event)
     }
-}
-
-struct ClipTrayView: View {
-    @ObservedObject var store: Shelf
-    let onSelectAll: () -> Void
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text("\(store.items.count)件")
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button("全選択") {
-                    onSelectAll()
-                }
-                .disabled(store.items.isEmpty)
-                Button("クリア") {
-                    store.clear()
-                }
-                .disabled(store.items.isEmpty)
-            }
-            .padding(8)
-
-            Divider()
-
-            if store.items.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: "tray.full.fill")
-                        .font(.system(size: 34))
-                        .foregroundStyle(.secondary)
-                    Text("poros add <path>")
-                        .foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ClipTableView(items: store.items, shelf: store) { item in
-                    store.remove(item)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-        }
-    }
-}
-
-struct ClipMiniView: View {
-    @ObservedObject var store: Shelf
-    let isInactive: Bool
-    let onExpand: () -> Void
-    let onClose: () -> Void
-    @State private var isHovering = false
-    private let miniWidth: CGFloat = 240
-    private let miniHeight: CGFloat = 76
-
-    var body: some View {
-        ZStack {
-            HStack(alignment: .top, spacing: 8) {
-                if !store.items.isEmpty {
-                    Text("All \(store.items.count)")
-                        .font(.system(size: 12, weight: .bold))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 2)
-                        .background(Color.accentColor, in: Capsule())
-                        .foregroundStyle(.white)
-                }
-
-                Text(store.items.first?.name ?? "ファイルなし")
-                    .font(.system(size: 13))
-                    .foregroundStyle(store.items.isEmpty ? .secondary : .primary)
-                    .lineLimit(2)
-                    .truncationMode(.middle)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.leading, 38)
-            .padding(.trailing, 40)
-            .frame(width: miniWidth, height: miniHeight)
-            .background(Rectangle().fill(Color.white.opacity(0.001)))
-            .contentShape(Rectangle())
-            .overlay {
-                if !isInactive {
-                    MiniDragSource(items: store.items, shelf: store, onClick: onExpand)
-                }
-            }
-
-            if isHovering && !isInactive {
-                Button {
-                    onClose()
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 18))
-                        .symbolRenderingMode(.hierarchical)
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-                .padding(.leading, 10)
-                .padding(.top, 8)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .help("閉じる")
-
-                Button {
-                    store.clear()
-                } label: {
-                    Image(systemName: "trash.circle.fill")
-                        .font(.system(size: 18))
-                        .symbolRenderingMode(.hierarchical)
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-                .padding(.trailing, 14)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-                .help("クリア")
-            }
-        }
-        .frame(width: miniWidth, height: miniHeight)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
-        .onHover { hovering in
-            guard !isInactive else {
-                isHovering = false
-                return
-            }
-            withAnimation(.easeOut(duration: 0.12)) {
-                isHovering = hovering
-            }
-        }
-    }
-}
-
-private func canOffer(_ items: [ClipItem], shelf: Shelf) -> Bool {
-    guard !items.isEmpty else { return false }
-    guard let missing = shelf.canOffer(items) else { return true }
-    DispatchQueue.main.async {
-        let alert = NSAlert()
-        alert.messageText = "Cannot drag this selection"
-        alert.informativeText = "\(missing.name) is no longer available in the session snapshot spool. Re-add the file or remove it from the selection."
-        alert.runModal()
-    }
-    return false
-}
-
-struct MiniDragSource: NSViewRepresentable {
-    let items: [ClipItem]
-    let shelf: Shelf
-    let onClick: () -> Void
-
-    func makeNSView(context: Context) -> DragSourceView {
-        DragSourceView(items: items, shelf: shelf, onClick: onClick)
-    }
-
-    func updateNSView(_ nsView: DragSourceView, context: Context) {
-        nsView.items = items
-        nsView.shelf = shelf
-        nsView.onClick = onClick
-    }
-
-    final class DragSourceView: NSView, NSDraggingSource {
-        var items: [ClipItem]
-        weak var shelf: Shelf?
-        var onClick: () -> Void
-        private var snapshot: [ClipItem] = []
-        private var activeDragIDs: [UUID] = []
-        private var mouseDownEvent: NSEvent?
-        private var isDragging = false
-
-        init(items: [ClipItem], shelf: Shelf, onClick: @escaping () -> Void) {
-            self.items = items
-            self.shelf = shelf
-            self.onClick = onClick
-            super.init(frame: .zero)
-        }
-
-        required init?(coder: NSCoder) {
-            items = []
-            onClick = {}
-            super.init(coder: coder)
-        }
-
-        override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
-            true
-        }
-
-        override func mouseDown(with event: NSEvent) {
-            snapshot = items
-            mouseDownEvent = event
-            isDragging = false
-        }
-
-        override func mouseDragged(with event: NSEvent) {
-            guard !isDragging,
-                  let mouseDownEvent,
-                  let shelf,
-                  dragDistance(from: mouseDownEvent, to: event) >= 4,
-                  !items.isEmpty else {
-                return
-            }
-            guard snapshot == items, canOffer(snapshot, shelf: shelf) else {
-                self.mouseDownEvent = nil
-                isDragging = true
-                return
-            }
-            isDragging = true
-            activeDragIDs = snapshot.map(\.id)
-            shelf.beginDrag(ids: activeDragIDs)
-            beginDraggingSession(
-                with: draggingItems(for: snapshot, event: event),
-                event: event,
-                source: self
-            )
-        }
-
-        override func mouseUp(with event: NSEvent) {
-            if !isDragging {
-                onClick()
-            }
-            mouseDownEvent = nil
-            isDragging = false
-        }
-
-        func draggingSession(
-            _ session: NSDraggingSession,
-            sourceOperationMaskFor context: NSDraggingContext
-        ) -> NSDragOperation {
-            .copy
-        }
-
-        func draggingSession(
-            _ session: NSDraggingSession,
-            endedAt screenPoint: NSPoint,
-            operation: NSDragOperation
-        ) {
-            shelf?.endDrag(ids: activeDragIDs)
-            activeDragIDs = []
-            mouseDownEvent = nil
-            isDragging = false
-        }
-
-        private func dragDistance(from start: NSEvent, to current: NSEvent) -> CGFloat {
-            let dx = current.locationInWindow.x - start.locationInWindow.x
-            let dy = current.locationInWindow.y - start.locationInWindow.y
-            return sqrt(dx * dx + dy * dy)
-        }
-
-        private func draggingItems(for items: [ClipItem], event: NSEvent) -> [NSDraggingItem] {
-            let origin = convert(event.locationInWindow, from: nil)
-            let previewSize = NSSize(width: 154, height: 54)
-            let previewImage = dragPreviewImage(for: items, size: previewSize)
-            let clearImage = NSImage(size: NSSize(width: 1, height: 1))
-
-            return items.enumerated().map { index, item in
-                let draggingItem = NSDraggingItem(pasteboardWriter: item.url as NSURL)
-                if index == 0 {
-                    let frame = NSRect(
-                        x: origin.x + 10,
-                        y: origin.y - previewSize.height - 10,
-                        width: previewSize.width,
-                        height: previewSize.height
-                    )
-                    draggingItem.setDraggingFrame(frame, contents: previewImage)
-                } else {
-                    draggingItem.setDraggingFrame(
-                        NSRect(x: origin.x, y: origin.y, width: 1, height: 1),
-                        contents: clearImage
-                    )
-                }
-                return draggingItem
-            }
-        }
-
-        private func dragPreviewImage(for items: [ClipItem], size: NSSize) -> NSImage {
-            let image = NSImage(size: size)
-            image.lockFocus()
-
-            NSGraphicsContext.current?.imageInterpolation = .high
-            drawStackShadow(in: NSRect(origin: .zero, size: size), count: items.count)
-
-            let cardRect = NSRect(x: 0, y: 4, width: size.width - 6, height: size.height - 8)
-            let cardPath = NSBezierPath(roundedRect: cardRect, xRadius: 12, yRadius: 12)
-            NSColor.windowBackgroundColor.withAlphaComponent(0.96).setFill()
-            cardPath.fill()
-            NSColor.separatorColor.withAlphaComponent(0.45).setStroke()
-            cardPath.lineWidth = 1
-            cardPath.stroke()
-
-            if let first = items.first {
-                let iconConfig = NSImage.SymbolConfiguration(pointSize: 24, weight: .semibold)
-                let archiveIcon = NSImage(
-                    systemSymbolName: "tray.full.fill",
-                    accessibilityDescription: "Poros"
-                )?.withSymbolConfiguration(iconConfig)
-                archiveIcon?.draw(in: NSRect(x: 14, y: 15, width: 24, height: 24))
-                drawFileName(first.name, in: NSRect(x: 48, y: 16, width: 76, height: 18))
-            }
-
-            if items.count > 1 {
-                drawCountBadge(items.count, in: NSRect(x: size.width - 34, y: size.height - 24, width: 28, height: 18))
-            }
-
-            image.unlockFocus()
-            return image
-        }
-
-        private func drawStackShadow(in rect: NSRect, count: Int) {
-            guard count > 1 else { return }
-            for offset in [6, 3] {
-                let shadowRect = NSRect(
-                    x: CGFloat(offset),
-                    y: 4 - CGFloat(offset) / 2,
-                    width: rect.width - 6,
-                    height: rect.height - 8
-                )
-                let path = NSBezierPath(roundedRect: shadowRect, xRadius: 12, yRadius: 12)
-                NSColor.windowBackgroundColor.withAlphaComponent(offset == 6 ? 0.28 : 0.45).setFill()
-                path.fill()
-            }
-        }
-
-        private func drawFileName(_ name: String, in rect: NSRect) {
-            let paragraph = NSMutableParagraphStyle()
-            paragraph.lineBreakMode = .byTruncatingMiddle
-            let attributes: [NSAttributedString.Key: Any] = [
-                .font: NSFont.systemFont(ofSize: 12, weight: .semibold),
-                .foregroundColor: NSColor.labelColor,
-                .paragraphStyle: paragraph
-            ]
-            (name as NSString).draw(in: rect, withAttributes: attributes)
-        }
-
-        private func drawCountBadge(_ count: Int, in rect: NSRect) {
-            let path = NSBezierPath(roundedRect: rect, xRadius: 9, yRadius: 9)
-            NSColor.controlAccentColor.setFill()
-            path.fill()
-
-            let text = "\(count)"
-            let attributes: [NSAttributedString.Key: Any] = [
-                .font: NSFont.systemFont(ofSize: 11, weight: .bold),
-                .foregroundColor: NSColor.white
-            ]
-            let textSize = (text as NSString).size(withAttributes: attributes)
-            let textRect = NSRect(
-                x: rect.midX - textSize.width / 2,
-                y: rect.midY - textSize.height / 2,
-                width: textSize.width,
-                height: textSize.height
-            )
-            (text as NSString).draw(in: textRect, withAttributes: attributes)
-        }
-    }
-}
-
-struct ClipTableView: NSViewRepresentable {
-    let items: [ClipItem]
-    let shelf: Shelf
-    let onRemove: (ClipItem) -> Void
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(items: items, shelf: shelf, onRemove: onRemove)
-    }
-
-    func makeNSView(context: Context) -> NSScrollView {
-        let scrollView = NSScrollView()
-        scrollView.hasVerticalScroller = true
-        scrollView.borderType = .noBorder
-
-        let tableView = DragTable()
-        tableView.shelf = shelf
-        tableView.frame = scrollView.bounds
-        tableView.autoresizingMask = [.width, .height]
-        tableView.headerView = nil
-        tableView.rowHeight = 32
-        tableView.allowsMultipleSelection = true
-        tableView.allowsEmptySelection = true
-        tableView.selectionHighlightStyle = .regular
-        tableView.dataSource = context.coordinator
-        tableView.delegate = context.coordinator
-        tableView.target = context.coordinator
-        tableView.doubleAction = nil
-        tableView.setDraggingSourceOperationMask(.copy, forLocal: false)
-        DispatchQueue.main.async {
-            tableView.window?.makeFirstResponder(tableView)
-        }
-
-        let column = NSTableColumn(identifier: .clipItemColumn)
-        column.width = 360
-        column.resizingMask = .autoresizingMask
-        tableView.addTableColumn(column)
-
-        scrollView.documentView = tableView
-        context.coordinator.tableView = tableView
-        return scrollView
-    }
-
-    func updateNSView(_ scrollView: NSScrollView, context: Context) {
-        let previous = context.coordinator.items
-        let selected = context.coordinator.tableView?.selectedRowIndexes.compactMap {
-            previous.indices.contains($0) ? previous[$0].id : nil
-        } ?? []
-        context.coordinator.items = items
-        context.coordinator.shelf = shelf
-        context.coordinator.onRemove = onRemove
-        if let tableView = scrollView.documentView as? DragTable {
-            tableView.shelf = shelf
-            if let column = tableView.tableColumns.first {
-                column.width = scrollView.contentView.bounds.width
-            }
-            tableView.reloadData()
-            let rows = IndexSet(items.indices.filter { selected.contains(items[$0].id) })
-            tableView.selectRowIndexes(rows, byExtendingSelection: false)
-        }
-    }
-
-    final class DragTable: NSTableView {
-        weak var shelf: Shelf?
-        var offered: [Int: ClipItem] = [:]
-
-        override func canDragRows(with rowIndexes: IndexSet, at mouseDownPoint: NSPoint) -> Bool {
-            offered.removeAll()
-            guard let source = dataSource as? Coordinator,
-                  let shelf,
-                  rowIndexes.allSatisfy(source.items.indices.contains),
-                  canOffer(rowIndexes.map { source.items[$0] }, shelf: shelf) else { return false }
-            for row in rowIndexes { offered[row] = source.items[row] }
-            return super.canDragRows(with: rowIndexes, at: mouseDownPoint)
-        }
-    }
-
-    final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate {
-        var items: [ClipItem]
-        weak var shelf: Shelf?
-        var onRemove: (ClipItem) -> Void
-        weak var tableView: NSTableView?
-        private var activeSessions: [ObjectIdentifier: [UUID]] = [:]
-
-        init(items: [ClipItem], shelf: Shelf, onRemove: @escaping (ClipItem) -> Void) {
-            self.items = items
-            self.shelf = shelf
-            self.onRemove = onRemove
-        }
-
-        func numberOfRows(in tableView: NSTableView) -> Int {
-            items.count
-        }
-
-        func tableView(
-            _ tableView: NSTableView,
-            viewFor tableColumn: NSTableColumn?,
-            row: Int
-        ) -> NSView? {
-            guard items.indices.contains(row) else { return nil }
-
-            let cell = tableView.makeView(
-                withIdentifier: .clipItemCell,
-                owner: self
-            ) as? ClipItemCell ?? ClipItemCell()
-            cell.identifier = .clipItemCell
-            cell.configure(with: items[row], row: row, target: self)
-            return cell
-        }
-
-        func tableView(
-            _ tableView: NSTableView,
-            pasteboardWriterForRow row: Int
-        ) -> NSPasteboardWriting? {
-            guard let item = (tableView as? DragTable)?.offered[row] else { return nil }
-            return item.url as NSURL
-        }
-
-        func tableView(
-            _ tableView: NSTableView,
-            draggingSession session: NSDraggingSession,
-            willBeginAt screenPoint: NSPoint,
-            forRowIndexes rowIndexes: IndexSet
-        ) {
-            let ids = rowIndexes.compactMap { (tableView as? DragTable)?.offered[$0]?.id }
-            activeSessions[ObjectIdentifier(session)] = ids
-            shelf?.beginDrag(ids: ids)
-        }
-
-        func tableView(
-            _ tableView: NSTableView,
-            draggingSession session: NSDraggingSession,
-            endedAt screenPoint: NSPoint,
-            operation: NSDragOperation
-        ) {
-            let key = ObjectIdentifier(session)
-            if let ids = activeSessions.removeValue(forKey: key) {
-                shelf?.endDrag(ids: ids)
-            }
-            (tableView as? DragTable)?.offered.removeAll()
-        }
-
-        func tableView(
-            _ tableView: NSTableView,
-            menuForRows rows: IndexSet
-        ) -> NSMenu? {
-            let menu = NSMenu()
-            menu.addItem(NSMenuItem(
-                title: "リストから削除",
-                action: #selector(removeMenuItems(_:)),
-                keyEquivalent: ""
-            ))
-            menu.items.first?.target = self
-            return menu
-        }
-
-        @objc func removeButtonClicked(_ sender: NSButton) {
-            let row = sender.tag
-            guard items.indices.contains(row) else { return }
-            onRemove(items[row])
-        }
-
-        @objc func removeMenuItems(_ sender: NSMenuItem) {
-            guard let tableView else { return }
-            let selectedItems = tableView.selectedRowIndexes.compactMap { row in
-                items.indices.contains(row) ? items[row] : nil
-            }
-            selectedItems.forEach(onRemove)
-        }
-    }
-}
-
-final class ClipItemCell: NSTableCellView {
-    private let iconView = NSImageView()
-    private let nameField = NSTextField(labelWithString: "")
-    private let removeButton = NSButton()
-
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        setup()
-    }
-
-    required init?(coder: NSCoder) {
-        super.init(coder: coder)
-        setup()
-    }
-
-    func configure(with item: ClipItem, row: Int, target: AnyObject) {
-        iconView.image = NSWorkspace.shared.icon(forFile: item.url.path)
-        nameField.stringValue = item.name
-        removeButton.tag = row
-        removeButton.target = target
-        removeButton.action = #selector(ClipTableView.Coordinator.removeButtonClicked(_:))
-        let formattedSize = ByteCountFormatter.string(fromByteCount: Int64(clamping: item.size), countStyle: .file)
-        toolTip = "\(item.name) — \(formattedSize) (\(item.method.rawValue) snapshot)"
-    }
-
-    private func setup() {
-        iconView.translatesAutoresizingMaskIntoConstraints = false
-        iconView.imageScaling = .scaleProportionallyUpOrDown
-
-        nameField.translatesAutoresizingMaskIntoConstraints = false
-        nameField.lineBreakMode = .byTruncatingMiddle
-
-        removeButton.translatesAutoresizingMaskIntoConstraints = false
-        removeButton.image = NSImage(
-            systemSymbolName: "xmark.circle.fill",
-            accessibilityDescription: "削除"
-        )
-        removeButton.title = ""
-        removeButton.isBordered = false
-        removeButton.contentTintColor = .secondaryLabelColor
-        removeButton.toolTip = "リストから削除"
-
-        addSubview(iconView)
-        addSubview(nameField)
-        addSubview(removeButton)
-
-        NSLayoutConstraint.activate([
-            iconView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
-            iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
-            iconView.widthAnchor.constraint(equalToConstant: 22),
-            iconView.heightAnchor.constraint(equalToConstant: 22),
-
-            nameField.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 8),
-            nameField.centerYAnchor.constraint(equalTo: centerYAnchor),
-            nameField.trailingAnchor.constraint(equalTo: removeButton.leadingAnchor, constant: -8),
-
-            removeButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
-            removeButton.centerYAnchor.constraint(equalTo: centerYAnchor),
-            removeButton.widthAnchor.constraint(equalToConstant: 20),
-            removeButton.heightAnchor.constraint(equalToConstant: 20)
-        ])
-    }
-}
-
-private extension NSUserInterfaceItemIdentifier {
-    static let clipItemColumn = NSUserInterfaceItemIdentifier("clipItemColumn")
-    static let clipItemCell = NSUserInterfaceItemIdentifier("clipItemCell")
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -676,6 +101,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var displayState: DisplayState = .hidden
     private var miniAnimationID = 0
     private var cancellables = Set<AnyCancellable>()
+    private var manifestRoot: ManifestRootView!
+    private var miniRoot: MiniRootView!
+    private var miniIsInactive = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let endpoint: Endpoint
@@ -687,7 +115,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         shelf = Shelf(layout: endpoint.layout)
 
-        fullPanel = FloatingPanel(contentView: NSHostingView(rootView: EmptyView()))
+        manifestRoot = ManifestRootView(frame: NSRect(x: 0, y: 0, width: 320, height: 261))
+        manifestRoot.autoresizingMask = [.width, .height]
+        manifestRoot.configure(shelf: shelf) { [weak self] in
+            self?.handlePanelClose()
+        }
+        fullPanel = FloatingPanel(contentView: manifestRoot)
         fullPanel.isReleasedWhenClosed = false
         fullPanel.onClose = { [weak self] in
             self?.handlePanelClose()
@@ -695,17 +128,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         fullPanel.onSelectAll = { [weak self] in
             self?.selectAllInFullPanel()
         }
-        miniPanel = MiniPanel(contentView: NSHostingView(rootView: EmptyView()))
+
+        miniRoot = MiniRootView(frame: NSRect(x: 0, y: 0, width: 235, height: 49))
+        miniRoot.autoresizingMask = [.width, .height]
+        miniRoot.onExpand = { [weak self] in
+            self?.showFull()
+        }
+        miniPanel = MiniPanel(contentView: miniRoot)
         let behavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .canJoinAllApplications]
         fullPanel.collectionBehavior = behavior
         miniPanel.collectionBehavior = behavior
         miniPanel.isReleasedWhenClosed = false
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(
-            systemSymbolName: "tray.full.fill",
-            accessibilityDescription: "Poros"
-        )
+        let template = Bundle.main.url(forResource: "ObliqueCutTemplate", withExtension: "png")
+            .flatMap { NSImage(contentsOf: $0) }
+            ?? NSImage(named: "ObliqueCutTemplate")
+        if let template {
+            template.isTemplate = true
+            template.size = NSSize(width: 18, height: 18)
+            statusItem.button?.image = template
+            statusItem.button?.imagePosition = .imageOnly
+        } else {
+            statusItem.button?.image = NSImage(
+                systemSymbolName: "tray.full.fill",
+                accessibilityDescription: "Poros"
+            )
+        }
+        statusItem.button?.toolTip = "Poros"
+        statusItem.button?.setAccessibilityLabel("Poros")
         let menu = NSMenu()
         menu.addItem(NSMenuItem(
             title: "ミニウィンドウを表示", action: #selector(openMiniPanel), keyEquivalent: ""
@@ -739,14 +190,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         shelf.$items
             .sink { [weak self] items in
-                guard let self, items.isEmpty else { return }
-                switch self.displayState {
-                case .mini:
-                    self.hideMini()
-                case .full:
-                    self.orderOutMini(resetInteraction: true)
-                case .hidden:
-                    break
+                guard let self else { return }
+                self.miniRoot?.configure(items: items, isInactive: self.miniIsInactive)
+                self.manifestRoot?.update(items: items)
+                if self.displayState == .full {
+                    self.resizeManifestKeepingTop()
+                }
+                if items.isEmpty {
+                    switch self.displayState {
+                    case .mini:
+                        self.hideMini()
+                    case .full:
+                        self.orderOutMini(resetInteraction: true)
+                    case .hidden:
+                        break
+                    }
                 }
             }
             .store(in: &cancellables)
@@ -769,6 +227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.shelf.sweepRetired()
             self?.shelf.sweepStagingOrphans()
         }
+
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -779,16 +238,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func configureMiniView(isInactive: Bool) {
-        let size = NSSize(width: 240, height: 76)
-        let view = NSHostingView(rootView: ClipMiniView(
-            store: shelf,
-            isInactive: isInactive,
-            onExpand: { [weak self] in self?.showFull() },
-            onClose: { [weak self] in self?.hideMini() }
-        ))
-        view.frame = NSRect(origin: .zero, size: size)
-        view.autoresizingMask = [.width, .height]
-        miniPanel.contentView = view
+        miniIsInactive = isInactive
+        let size = NSSize(width: 235, height: 49)
+        miniRoot.configure(items: shelf.items, isInactive: isInactive)
+        miniRoot.frame = NSRect(origin: .zero, size: size)
+        miniPanel.contentView = miniRoot
         miniPanel.setContentSize(size)
     }
 
@@ -832,24 +286,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func visibleFrameForManifest() -> NSRect {
+        let screen = fullPanel.screen ?? NSScreen.main ?? NSScreen.screens.first
+        return screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1200, height: 800)
+    }
+
+    private func manifestSize() -> NSSize {
+        let height = manifestRoot.desiredHeight(forVisibleFrame: visibleFrameForManifest())
+        return NSSize(width: ManifestRootView.width, height: height)
+    }
+
+    private func resizeManifestKeepingTop() {
+        guard let manifestRoot else { return }
+        let oldFrame = fullPanel.frame
+        let size = manifestSize()
+        manifestRoot.frame = NSRect(origin: .zero, size: size)
+        fullPanel.setContentSize(size)
+        var origin = NSPoint(x: oldFrame.minX, y: oldFrame.maxY - size.height)
+        let visible = visibleFrameForManifest()
+        origin.x = max(visible.minX, min(origin.x, visible.maxX - size.width))
+        origin.y = max(visible.minY, min(origin.y, visible.maxY - size.height))
+        fullPanel.setFrame(NSRect(origin: origin, size: size), display: true)
+        manifestRoot.layoutSubtreeIfNeeded()
+    }
+
     func showFull(makeKey: Bool = true) {
         displayState = .full
-        let size = NSSize(width: 360, height: 420)
-        let view = NSHostingView(rootView: ClipTrayView(
-            store: shelf,
-            onSelectAll: { [weak self] in
-                self?.selectAllInFullPanel()
-            }
-        ).frame(width: size.width, height: size.height))
-        view.frame = NSRect(origin: .zero, size: size)
-        view.autoresizingMask = [.width, .height]
         if shelf.items.isEmpty {
             orderOutMini(resetInteraction: true)
         } else {
             showInactiveMini()
         }
-        fullPanel.contentView = view
+        let size = manifestSize()
+        manifestRoot.frame = NSRect(origin: .zero, size: size)
+        fullPanel.contentView = manifestRoot
         fullPanel.setContentSize(size)
+        manifestRoot.frame = NSRect(origin: .zero, size: size)
+        manifestRoot.layoutSubtreeIfNeeded()
         fullPanel.orderFrontRegardless()
         positionPanelAtCenter(fullPanel)
         if makeKey { fullPanel.makeKey() }
@@ -953,14 +426,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    func positionPanelAtBottomLeft(_ panel: NSPanel, size: NSSize) {
-        guard NSScreen.main ?? NSScreen.screens.first != nil else {
-            panel.center()
-            return
-        }
-        panel.setFrameOrigin(bottomLeftOrigin(for: size))
-    }
-
     func bottomLeftOrigin(for size: NSSize) -> NSPoint {
         guard let screen = NSScreen.main ?? NSScreen.screens.first else {
             return .zero
@@ -974,7 +439,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func positionPanelAtCenter(_ panel: NSPanel) {
-        guard let screen = NSScreen.main ?? NSScreen.screens.first else {
+        guard let screen = panel.screen ?? NSScreen.main ?? NSScreen.screens.first else {
             panel.center()
             return
         }

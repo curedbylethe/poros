@@ -1,6 +1,6 @@
 # Snapshot staging verification and security boundaries
 
-Base `feat/snapshot-staging` (derived from `feat/terminal-install` PR #6 and upstream `hnsol/clip-scylf` `97bc3b4` under [MIT license](../LICENSE)). Architectural evidence and benchmark comparisons are recorded in [decision-record.md](decision-record.md).
+Base `feat/snapshot-staging` (derived from `feat/terminal-install` PR #6 and upstream `hnsol/clip-scylf` `97bc3b4` under [MIT license](../LICENSE)). Architectural evidence and benchmark comparisons are recorded in [decision-record.md](decision-record.md). GUI redesign deviations, generated vector assets, benchmarks, and pending manual checks are recorded in [GUI-REDESIGN.md](GUI-REDESIGN.md).
 
 ## Threat model and residual risks
 
