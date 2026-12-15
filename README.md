@@ -2,9 +2,9 @@
 
 [日本語](README_ja.md) · [MIT](LICENSE) · [Verification and security decisions](verification/README.md)
 
-Poros stages local files from a terminal into a floating macOS shelf as copy-only point-in-time snapshots (`NSDragOperation.copy`). Only a user drag releases native file URLs. The mini panel offers **all** entries. Expand it to inspect items and select rows. Poros never monitors or changes the general clipboard.
+Poros stages local files from a terminal into a floating macOS shelf as copy-only point-in-time snapshots (`NSDragOperation.copy`). Drag files out of the shelf or run `poros put` to copy them into a directory. The mini panel offers **all** entries. Expand it to inspect items and select rows. Poros never monitors or changes the general clipboard.
 
-Use ordinary local files in a trusted account. Other processes running as your user can access or change the shelf. Leave Full Disk Access off. See the [verification record](verification/README.md) for native drag coverage.
+Use ordinary local files in a trusted account. Other processes running as your user can list, copy, or change the shelf. Leave Full Disk Access off. See the [verification record](verification/README.md) for native drag coverage.
 
 ## Copy-only snapshot behavior
 
@@ -59,15 +59,19 @@ Use trusted directories you own. No sudo, configuration edits, login item or aut
 - `poros hide` hides both panels without clearing the shelf. `poros clear` retires all staged entries. Both succeed while stopped. Quitting discards the session and deletes staged objects.
 - `poros quit` asks the paired app to quit and waits for it to exit. It succeeds if Poros is already stopped. Quitting deletes staged copies and leaves the original files intact.
 - `poros list` prints a JSON array of staged filenames, or `[]` when stopped. `poros list --json` returns objects with `id`, `name`, `size` and `method` (`"clone"` or `"copy"`) in shelf order, without exposing temporary spool paths or original paths.
+- `poros list --numbered` prints 1-based shelf positions and quoted filenames. Positions can change when the shelf changes.
+- `poros put SELECTION [--to DIR]` copies selected snapshots into the working directory or an existing local directory. Use numbers, inclusive ranges such as `1,3,6...9`, UUIDs from `list --json`, or `--all` on its own. Use UUIDs when the shelf may change between listing and copying.
 - `poros remove ID` retires one entry using its session UUID. Malformed IDs are usage errors. Unknown IDs fail even when stopped.
 - `poros status` prints `running N` or `stopped 0`. `poros status --json` prints e.g. `{"count":2,"state":"running"}`. Unavailable services produce errors.
 - `poros help`, `--help` and `--version` run locally (`poros 1.0.1`).
 
-Mutations succeed silently. Errors go to stderr. Exit codes are 0 success, 2 usage or UTF-8, 3 missing path or ID, 4 access denied (or 10 s open timeout), 5 service startup, contention or unsafe endpoint, 6 incompatible version, 7 rejected type, volume, quota or invalid object, 8 lost or invalid reply. **After exit 8 inspect `poros list` before retrying.** A mutation may have committed.
+Put keeps the shelf intact and prints a JSON array of copied basenames in shelf order. A selection resolves against one shelf snapshot. Put fails before copying if any selection is invalid, a destination file exists, or selected basenames conflict under the destination filesystem's naming rules. If another process creates a destination while Put runs, Put refuses to replace it. If publication fails after some files are published, stderr lists the completed files. Copies preserve quarantine and are created with private permissions.
+
+Shelf mutations succeed silently. Errors go to stderr. Exit codes are 0 success, 2 usage or UTF-8, 3 missing path or ID, 4 access denied (or 10 s open timeout), 5 service startup, contention or unsafe endpoint, 6 incompatible version, 7 rejected type, volume, quota or invalid object, 8 lost or invalid reply. **After exit 8 inspect `poros list` before retrying.** A mutation may have committed.
 
 ## Local IPC
 
-Protocol v3 replaces original-path requests with `{batchId, objects: [{objectId, filename, size, method}]}` so the GUI never opens caller-supplied original paths. Each connection carries one UTF-8 JSON request and reply with a four-byte big-endian length. Frame reads and writes have four-second deadlines. Eight workers handle clients. The GUI holds a lifetime lock under Darwin's user temp directory, runs startup orphan recovery under that lock, and validates staged objects off the main queue before atomic `renameat` admission. A separate lock serializes cold starts. Launch Services substitution is disabled. Launch completion and readiness are bounded. Incompatible protocol versions fail with exit `6` without restarting the running service. Only connection establishment is retried.
+Protocol v4 retains staging requests of the form `{batchId, objects: [{objectId, filename, size, method}]}` so the GUI never opens caller-supplied original paths. Each connection carries one UTF-8 JSON request and reply with a four-byte big-endian length. A successful Put reply also carries verified read-only file descriptors over the Unix socket. The CLI opens the destination and writes the copies. The GUI receives no destination paths, and open descriptors keep selected snapshots readable after removal or shutdown cleanup. Frame reads and writes have four-second deadlines. Eight workers handle clients. The GUI holds a lifetime lock under Darwin's user temp directory, runs startup orphan recovery under that lock, and validates staged objects off the main queue before atomic `renameat` admission. A separate lock serializes cold starts. Launch Services substitution is disabled. Launch completion and readiness are bounded. Incompatible protocol versions fail with exit `6` without restarting the running service. Only connection establishment is retried.
 
 Both sides check peer UID (`0700` spool/root and `0600` socket permissions isolate other accounts only). Private filesystem permissions do **not** authenticate processes under the same UID; bundle matching cannot authenticate an ad-hoc signer. See the [threat model and test matrix](verification/README.md) and [decision record](verification/decision-record.md) before use. See the [Yazi plugin and configurable bindings](examples/yazi/README.md). No editor or terminal integration is required.
 
@@ -86,6 +90,9 @@ fd --type f --print0 . "$d" | fzf --multi --read0 --print0 | poros add --stdin0
 poros status --json
 poros list
 poros list --json
+poros list --numbered
+mkdir "$d/export"
+poros put 1 --to "$d/export"
 poros remove "$id"  # set id to the exact session UUID from list --json
 ```
 

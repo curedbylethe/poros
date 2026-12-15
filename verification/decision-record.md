@@ -1283,3 +1283,9 @@ All automated production checks ran on macOS 27.0.1 (26A434), `arm64`, Swift 6.4
 - **Interactive native drag verification (human required):** Detailed Appendix B receiver filename/byte/SHA-256 hashes (Safari/`verification/receiver.html`, Finder, Mail drafts, 10 s delay + `clear`, `Esc` cancel with FDA off) remain deferred by maintainer instruction and must be executed manually before public release claims.
 - **Same-UID socket authentication:** Ad-hoc builds cannot enforce team-anchored peer verification; same-account clients remain untrusted.
 - **Deferred scope:** Directory staging, remote volumes, persistent collections, and public binary distribution remain out of scope / unauthorized.
+
+## CLI Put authority decision
+
+The maintainer approved an explicit CLI snapshot release path for issue #12. Protocol v4 pairs a successful Put reply with read-only descriptors for verified active snapshots. Selection and descriptor opening run on the shelf's serialized queue. After the CLI receives the descriptors, removal, eviction, and shutdown can unlink the spool entries without interrupting the copy.
+
+The invoking CLI opens the local destination directory and publishes copies with exclusive rename. The GUI receives no destination path and opens no original path for Put. The same-UID socket trust boundary covers export. A same-account caller can request staged bytes. Spool leases would have added new retention and shutdown rules, and server-side copies would have exercised the GUI's authority over the destination.

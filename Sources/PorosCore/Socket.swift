@@ -1,4 +1,5 @@
 import Foundation
+import PorosFD
 
 private func require(_ condition: Bool) throws {
     guard condition else { throw Failure.unavailable }
@@ -73,9 +74,11 @@ package struct Endpoint {
     package func send(
         _ request: Request,
         verify: (Int32) throws -> Void = { _ in },
+        consumeFiles: (([(item: ListedItem, fd: Int32)]) throws -> Void)? = nil,
         launch: () throws -> Void
     ) throws -> Reply {
         try request.validate()
+        guard (request.op == .put) == (consumeFiles != nil) else { throw Failure.usage }
         let bytes = try frame(request)
         let deadline = ProcessInfo.processInfo.systemUptime + 6
         var launchLock: Int32?
@@ -109,6 +112,17 @@ package struct Endpoint {
                       reply.items.allSatisfy({ SpoolLayout.isValidFilename($0.name) }) else {
                     throw Failure.unknown
                 }
+                if let consumeFiles {
+                    guard !reply.items.isEmpty, reply.count == reply.items.count else { throw Failure.unknown }
+                    let fds: [Int32]
+                    do {
+                        fds = try channel.receiveFiles(count: reply.items.count)
+                    } catch {
+                        throw Failure.unknown
+                    }
+                    defer { for file in fds { close(file) } }
+                    try consumeFiles(Array(zip(reply.items, fds)))
+                }
                 return reply
             }
             if launchLock == nil, let starter = try lock(".launch") {
@@ -117,7 +131,7 @@ package struct Endpoint {
                     close(owner)
                     switch request.op {
                     case .add, .show: try launch()
-                    case .remove: throw Failure.missing
+                    case .remove, .put: throw Failure.missing
                     default: return Reply(running: false)
                     }
                 } else {
@@ -158,13 +172,8 @@ struct Channel {
         deadline: Double = ProcessInfo.processInfo.systemUptime + 4
     ) throws {
         var offset = 0
-        var event = pollfd(fd: fd, events: Int16(writing ? POLLOUT : POLLIN), revents: 0)
         while offset < buffer.count {
-            let remaining = Int32((deadline - ProcessInfo.processInfo.systemUptime) * 1000)
-            try require(remaining > 0)
-            let ready = poll(&event, 1, remaining)
-            if ready < 0 && errno == EINTR { continue }
-            try require(ready > 0)
+            try wait(writing: writing, deadline: deadline)
             let pointer = buffer.baseAddress! + offset
             let count = writing ? Darwin.write(fd, pointer, buffer.count - offset)
                 : Darwin.read(fd, UnsafeMutableRawPointer(mutating: pointer), buffer.count - offset)
@@ -172,6 +181,39 @@ struct Channel {
             try require(count > 0)
             offset += count
         }
+    }
+
+    private func wait(writing: Bool, deadline: Double) throws {
+        var event = pollfd(fd: fd, events: Int16(writing ? POLLOUT : POLLIN), revents: 0)
+        while true {
+            let remaining = Int32((deadline - ProcessInfo.processInfo.systemUptime) * 1000)
+            try require(remaining > 0)
+            let ready = poll(&event, 1, remaining)
+            if ready < 0 && errno == EINTR { continue }
+            try require(ready > 0)
+            return
+        }
+    }
+
+    private func transferFiles(writing: Bool, transfer: () -> Int32) throws {
+        let deadline = ProcessInfo.processInfo.systemUptime + 4
+        while true {
+            try wait(writing: writing, deadline: deadline)
+            let result = transfer()
+            if result < 0 && (errno == EAGAIN || errno == EINTR) { continue }
+            try require(result == 1)
+            return
+        }
+    }
+
+    func sendFiles(_ files: [Int32]) throws {
+        try transferFiles(writing: true) { poros_send_fds(fd, files, files.count) }
+    }
+
+    func receiveFiles(count: Int) throws -> [Int32] {
+        var files = [Int32](repeating: -1, count: count)
+        try transferFiles(writing: false) { poros_receive_fds(fd, &files, count) }
+        return files
     }
 
     func write(_ data: Data) throws {
@@ -198,6 +240,7 @@ package final class Listener {
     package init(
         endpoint: Endpoint,
         onAcquiredLock: (() -> Void)? = nil,
+        openFiles: ((PutSelection) throws -> [(item: ListedItem, fd: Int32)])? = nil,
         handle: @escaping (Request) throws -> Reply
     ) throws {
         guard let owner = try endpoint.lock() else { throw Failure.unavailable }
@@ -237,18 +280,31 @@ package final class Listener {
                 guard let channel = try? Channel(client) else { return }
                 var reply: Reply
                 var token: UUID?
+                var files: [(item: ListedItem, fd: Int32)] = []
+                defer { for file in files { close(file.fd) } }
                 do {
                     let request: Request = try channel.read()
                     token = request.token
                     try request.validate()
-                    reply = try handle(request)
+                    if let selection = request.selection {
+                        guard let openFiles else { throw Failure.rejected }
+                        files = try openFiles(selection)
+                        reply = Reply(items: files.map(\.item), count: files.count)
+                    } else {
+                        reply = try handle(request)
+                    }
                 } catch let failure as PathFailure {
                     reply = Reply(failedIndex: failure.index, error: failure.failure)
                 } catch {
                     reply = Reply(error: error as? Failure ?? .rejected)
                 }
                 reply.token = token
-                try? channel.write(frame(reply))
+                do {
+                    try channel.write(frame(reply))
+                    if !files.isEmpty { try channel.sendFiles(files.map(\.fd)) }
+                } catch {
+                    // The client disconnected or its transfer timed out.
+                }
             }
         }
         source.setCancelHandler {

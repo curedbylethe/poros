@@ -9,14 +9,19 @@ import time
 from pathlib import Path
 
 
-def run(*args, data=None, code=0, cli="build/poros"):
-    result = subprocess.run([cli, *args], input=data, capture_output=True, timeout=15)
+CLI = Path.cwd() / "build/poros"
+
+
+def run(*args, data=None, code=0, cli=CLI, cwd=None):
+    result = subprocess.run([cli, *args], input=data, capture_output=True, timeout=15, cwd=cwd)
     assert result.returncode == code, (args, result.returncode, result.stderr)
     if code:
         assert not result.stdout and result.stderr
         return result.stderr
     assert not result.stderr, result.stderr
-    if args[0] in ("status", "list"):
+    if args == ("list", "--numbered"):
+        return result.stdout.decode().splitlines()
+    if args[0] in ("status", "list", "put"):
         return json.loads(result.stdout)
     assert not result.stdout
 
@@ -41,6 +46,7 @@ run("hide")
 run("clear")
 run("quit")
 run("quit", "--json", code=2)
+run("put", "--all", code=3)
 run("add", "--stdin0", data=b"bad", code=2)
 run("add", "--stdin0", data=b"\xff\0", code=2)
 run("add", "--stdin0", data=b"a" * 131073, code=7)
@@ -63,6 +69,30 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as tmp:
         assert entry["size"] == len(b"fixture")
         assert entry["method"] == "clone"
     assert run("status", "--json") == {"state": "running", "count": 5}
+    assert [json.loads(row.split("  ", 1)[1]) for row in run("list", "--numbered")] == run("list")
+    destination = Path(tmp, "output")
+    destination.mkdir()
+    paths[0].write_bytes(b"changed after staging")
+    assert run("put", before[0]["id"], cwd=destination) == [names[0]]
+    assert (destination / names[0]).read_bytes() == b"fixture"
+    run("put", "1,2", "--to", destination, code=7)
+    assert set(destination.iterdir()) == {destination / names[0]}
+    sentinel = destination / names[1]
+    sentinel.symlink_to(destination / "missing")
+    run("put", "2", "--to", destination, code=7)
+    assert sentinel.is_symlink()
+    sentinel.unlink()
+    assert run("put", f"2...3,{before[1]['id']}", "--to", destination) == list(names[1:])
+    assert (destination / names[1]).read_bytes() == b"fixture"
+    assert run("list", "--json") == before
+
+    empty = Path(tmp, "empty")
+    empty.mkdir()
+    run("put", "1,20", "--to", empty, code=3)
+    run("put", "1,,2", "--to", empty, code=2)
+    run("put", "1", "--to", paths[0], code=3)
+    run("put", "--all", "--to", empty, code=7)
+    assert not list(empty.iterdir())
     run("show")
     run("hide")
     denied = Path(tmp, "denied\n\x1b")
@@ -84,6 +114,14 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as tmp:
     run("add", tmp, code=7)
     run("clear")
     assert run("list") == []
+    twenty = [Path(tmp, f"item-{i}") for i in range(20)]
+    for path in twenty:
+        path.write_text(path.name)
+    run("add", *twenty)
+    assert run("put", "--all", "--to", empty) == [path.name for path in twenty]
+    assert len(run("list")) == 20
+    assert all((empty / path.name).read_text() == path.name for path in twenty)
+    run("clear")
     assert all(path.read_bytes() == b"fixture" for path in paths[1:])
     # Signal the paired GUI while it still owns a staged snapshot.
     run("add", "--", paths[0])

@@ -4,14 +4,18 @@ Base `feat/snapshot-staging` (derived from `feat/terminal-install` PR #6 and ups
 
 ## Threat model and residual risks
 
-Poros uses **CLI-owned APFS snapshot staging** (Candidate E, Protocol v3):
+Poros uses **CLI-owned APFS snapshot staging** (Candidate E, Protocol v4):
 
 - **No original paths on GUI IPC:** The CLI validates and opens regular local (`MNT_LOCAL`) files, stages snapshots via `fclonefileat` (or bounded `128 MiB` descriptor copy on `EXDEV`/`ENOTSUP`/`EOPNOTSUPP`), hardens permissions (`0o400`, `nlink=1`, BSD flags cleared, ACLs/custom xattrs/`com.apple.ResourceFork` stripped, `com.apple.quarantine` preserved), closes source fds, and passes only `{batchId, objects: [{objectId, filename, size, method}]}` to the GUI.
 - **Zero GUI folder privileges:** `Poros.app` stays unsandboxed with zero entitlements, zero bookmarks, no App Group, no document-open handlers, no FDA request, and no general clipboard access.
-- **Same-account UID risk:** Private `0700` spool/root directories and `0600` Unix sockets isolate **other** macOS user accounts only. They do **not** authenticate processes running under the same UID. Under ad-hoc signing, another process in the same user account can query `list`, mutate `clear`/`remove`, stage readable files, or impersonate the server. Strong same-account authentication requires a stable team-anchored signing identity.
+- **Same-account UID risk:** Private `0700` spool/root directories and `0600` Unix sockets isolate **other** macOS user accounts only. They do **not** authenticate processes running under the same UID. Under ad-hoc signing, another process in the same user account can query `list`, copy with `put`, mutate `clear`/`remove`, stage readable files, or impersonate the server. Strong same-account authentication requires a stable team-anchored signing identity.
 - **Concurrent source edits:** `fclonefileat` captures a point-in-time kernel clone; fallback `descriptorCopy` reads in `256 KiB` chunks and can observe torn bytes if the source is mutated mid-copy.
 - **Unattended CLI TCC timeout:** `open()` is bounded at `10 s` so detached processes blocked on `tccd` `AUTHREQ_PROMPTING` fail closed with exit `4` instead of hanging indefinitely.
 - **Retention limit:** Retired/dragged snapshots stay on disk for `30 s` after `max(retiredAt, lastDragEndedAt)` while `activeDrags == 0`. Indefinitely delayed drop recipients (>30 s after clear/remove/drag end) are not supported.
+
+## CLI release
+
+Put resolves selected positions or UUIDs on the same serialized shelf state used for admission and removal. The GUI opens verified snapshots read-only and passes those descriptors with `SCM_RIGHTS`. The CLI writes to the selected local directory with exclusive publication. Open descriptors survive retirement and unlink. The socket's existing same-UID trust applies to Put, so a same-account caller can request snapshot contents.
 
 ## Automated verification
 

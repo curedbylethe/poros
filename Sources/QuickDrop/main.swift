@@ -208,6 +208,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 endpoint: endpoint,
                 onAcquiredLock: { [shelf] in
                     shelf?.startupRecovery()
+                },
+                openFiles: { [shelf] selection in
+                    try DispatchQueue.main.sync { try shelf!.openForPut(selection) }
                 }
             ) { [layout = endpoint.layout, shelf] request in
                 let change = try Change(request, layout: layout)

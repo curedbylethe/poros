@@ -50,6 +50,72 @@ final class PorosTests: XCTestCase {
         XCTAssertThrowsError(try Request(op: .remove))
     }
 
+    func testPutHoldsSelectedSnapshotsAcrossShelfCleanup() throws {
+        let endpoint = try Endpoint(directory: root + "/run")
+        let shelf = Shelf(layout: endpoint.layout)
+        let queue = DispatchQueue(label: "test.put.shelf")
+        let names = (1...20).map { "file-\($0)" }
+        let paths = names.map { root + "/" + $0 }
+        for (name, path) in zip(names, paths) {
+            try name.write(toFile: path, atomically: true, encoding: .utf8)
+        }
+        let quarantine = Array("0081;66b99830;PorosTest;".utf8)
+        XCTAssertEqual(setxattr(paths[0], SpoolPolicy.quarantineXattr, quarantine, quarantine.count, 0, 0), 0)
+        let listed = try stageAndCommit(paths, shelf: shelf)
+        let ids = queue.sync { shelf.items.map(\.id) }
+        XCTAssertEqual(ids.count, 20)
+        XCTAssertEqual(listed.count, 20)
+        for invalid in [[], ["0"], ["+1"], ["1,,2"], ["3...1"], ["1...21"], ["--all", "1"]] {
+            XCTAssertThrowsError(try PutSelection(invalid))
+        }
+        let selection = try PutSelection(["1,3,6...9,\(ids[1]),1"])
+        XCTAssertEqual(try selection.resolve(in: shelf.items).map(\.id),
+                       [0, 1, 2, 5, 6, 7, 8].map { ids[$0] })
+
+        let listener = try Listener(endpoint: endpoint, openFiles: { selection in
+            try queue.sync { try shelf.openForPut(selection) }
+        }) { _ in
+            XCTFail("Unexpected command")
+            return Reply(error: .rejected)
+        }
+        defer { withExtendedLifetime(listener) {} }
+
+        let destination = root + "/output"
+        try files.createDirectory(atPath: destination, withIntermediateDirectories: false)
+        let request = try Request(op: .put, selection: .all)
+        var received: [Int32] = []
+        _ = try endpoint.send(request, consumeFiles: { opened in
+            XCTAssertEqual(opened.map { $0.item.id }, ids)
+            received = opened.map(\.fd)
+            XCTAssertTrue(received.allSatisfy { fcntl($0, F_GETFD) == FD_CLOEXEC })
+            queue.sync {
+                shelf.clear()
+                shelf.shutdownCleanup()
+            }
+            XCTAssertFalse(self.files.fileExists(atPath: endpoint.layout.objectsDir + "/" + ids[0].uuidString))
+            XCTAssertEqual(try Put.copy(opened, to: destination), names)
+        }) { XCTFail("Put must not launch the GUI") }
+        XCTAssertTrue(received.allSatisfy { fcntl($0, F_GETFD) == -1 && errno == EBADF })
+        var copiedQuarantine = [UInt8](repeating: 0, count: quarantine.count)
+        XCTAssertEqual(getxattr(destination + "/" + names[0], SpoolPolicy.quarantineXattr,
+                                &copiedQuarantine, copiedQuarantine.count, 0, 0), quarantine.count)
+        XCTAssertEqual(copiedQuarantine, quarantine)
+        for name in names {
+            XCTAssertEqual(try String(contentsOfFile: destination + "/" + name, encoding: .utf8), name)
+        }
+    }
+
+    func testPutRejectsUnexpectedDescriptorCount() throws {
+        var sockets: [Int32] = [-1, -1]
+        XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &sockets), 0)
+        defer { for socket in sockets { close(socket) } }
+        let other = open("/dev/null", O_RDONLY | O_CLOEXEC)
+        XCTAssertGreaterThanOrEqual(other, 0)
+        defer { close(other) }
+        try Channel(sockets[0]).sendFiles([other, other])
+        XCTAssertThrowsError(try Channel(sockets[1]).receiveFiles(count: 1))
+    }
+
     func testAtomicShelf() throws {
         let layout = try SpoolLayout(directory: root + "/run")
         let shelf = Shelf(layout: layout)
@@ -124,7 +190,7 @@ final class PorosTests: XCTestCase {
         defer { withExtendedLifetime(server) {} }
         XCTAssertThrowsError(try Listener(endpoint: endpoint) { _ in Reply() })
 
-        for json in ["{", "{}", #"{"v":2,"op":"clear","paths":[]}"#,
+        for json in ["{", "{}", #"{"v":3,"op":"clear"}"#,
                      #"{"v":3,"op":"clear","id":"00000000-0000-0000-0000-000000000000"}"#] {
             let fd = try XCTUnwrap(endpoint.connectIfPresent())
             defer { close(fd) }
@@ -343,11 +409,11 @@ final class PorosTests: XCTestCase {
         let listener = try Listener(endpoint: endpoint) { _ in XCTFail("Unexpected commit"); return Reply() }
         defer { withExtendedLifetime(listener) {} }
 
-        // Old v2 client against v3 server.
+        // Old v3 client against v4 server.
         let fd = try XCTUnwrap(endpoint.connectIfPresent())
         defer { close(fd) }
         let channel = try Channel(fd)
-        let old = Data(#"{"v":2,"op":"clear","paths":[]}"#.utf8)
+        let old = Data(#"{"v":3,"op":"clear"}"#.utf8)
         try channel.write(Data([0, 0, 0, UInt8(old.count)]) + old)
         let reply: Reply = try channel.read()
         XCTAssertEqual(reply.error, .incompatible)
@@ -375,14 +441,14 @@ final class PorosTests: XCTestCase {
         XCTAssertEqual(chmod(endpoint.path, 0o600), 0)
         XCTAssertEqual(listen(fd, 1), 0)
 
-        let done = expectation(description: "Mock v2 server responded")
+        let done = expectation(description: "Mock v3 server responded")
         DispatchQueue.global().async {
             let peer = accept(fd, nil, nil)
             defer { close(peer); done.fulfill() }
-            // Read length-prefixed v3 request and answer with v2 incompatible reply.
+            // Read length-prefixed v4 request and answer with v3 incompatible reply.
             var hdr = [UInt8](repeating: 0, count: 4)
             _ = Darwin.read(peer, &hdr, 4)
-            let body = Data(#"{"v":2,"error":"incompatible"}"#.utf8)
+            let body = Data(#"{"v":3,"error":"incompatible"}"#.utf8)
             var len = UInt32(body.count).bigEndian
             var frame = Data(bytes: &len, count: 4)
             frame.append(body)

@@ -156,6 +156,19 @@ package func verifyStagedObject(
     expectedSize: UInt64,
     expectedDev: dev_t
 ) throws -> VerifiedObjectMeta {
+    let (fd, metadata) = try openStagedObject(
+        dirFD: dirFD, filename: filename, expectedSize: expectedSize, expectedDev: expectedDev
+    )
+    close(fd)
+    return metadata
+}
+
+func openStagedObject(
+    dirFD: Int32,
+    filename: String,
+    expectedSize: UInt64,
+    expectedDev: dev_t
+) throws -> (Int32, VerifiedObjectMeta) {
     guard SpoolLayout.isValidFilename(filename) else { throw Failure.rejected }
 
     let scanFD = dup(dirFD)
@@ -180,7 +193,8 @@ package func verifyStagedObject(
 
     let fileFD = openat(dirFD, filename, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
     guard fileFD >= 0 else { throw Failure.rejected }
-    defer { close(fileFD) }
+    var verified = false
+    defer { if !verified { close(fileFD) } }
 
     var info = stat()
     guard fstat(fileFD, &info) == 0,
@@ -202,12 +216,13 @@ package func verifyStagedObject(
         }
     }
 
-    return VerifiedObjectMeta(
+    verified = true
+    return (fileFD, VerifiedObjectMeta(
         dev: info.st_dev,
         ino: info.st_ino,
         birth: info.st_birthtimespec,
         size: UInt64(info.st_size)
-    )
+    ))
 }
 
 func entryName(_ entry: UnsafeMutablePointer<dirent>) -> String {

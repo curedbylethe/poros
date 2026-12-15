@@ -43,6 +43,7 @@ package enum Change {
     package init(_ request: Request, layout: SpoolLayout) throws {
         try request.validate()
         switch request.op {
+        case .put: throw Failure.usage
         case .remove: self = .remove(request.id!)
         case .status: self = .status
         case .show: self = .show
@@ -311,6 +312,33 @@ package final class Shelf: ObservableObject {
             }
         }
         return nil
+    }
+
+    // The caller serializes selection and opening with shelf mutations and GC.
+    package func openForPut(_ selection: PutSelection) throws -> [(item: ListedItem, fd: Int32)] {
+        let selected = try selection.resolve(in: items)
+        let (objectsFD, dev) = try openVerifiedDir(path: layout.objectsDir)
+        defer { close(objectsFD) }
+
+        var opened: [(ListedItem, Int32)] = []
+        do {
+            for item in selected {
+                let dir = try openVerifiedSubdir(parentFD: objectsFD, name: item.id.uuidString, expectedDev: dev)
+                defer { close(dir) }
+                let (fd, meta) = try openStagedObject(
+                    dirFD: dir, filename: item.name, expectedSize: item.size, expectedDev: dev
+                )
+                guard meta == item.meta else {
+                    close(fd)
+                    throw Failure.rejected
+                }
+                opened.append((item.listedItem, fd))
+            }
+            return opened
+        } catch {
+            for (_, fd) in opened { close(fd) }
+            throw error
+        }
     }
 
     package func commit(_ change: Change, now: Date = Date()) throws -> Reply {
