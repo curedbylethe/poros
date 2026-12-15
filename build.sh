@@ -3,7 +3,7 @@ set -e
 cd "$(dirname "$0")"
 
 swift Tools/generate-assets.swift
-swift build -c release
+swift build -c release "$@"
 
 APP=build/Poros.app
 if [[ -L $APP || ( -e $APP && $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist") != local.poros ) ]]; then

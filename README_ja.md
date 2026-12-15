@@ -16,6 +16,15 @@
 - **保持期間と容量上限:** 削除・クリア・20件超過による退避時もドラッグ中はファイルを保持し、操作終了または削除から `30 秒` の猶予後に物理削除します。合計論理容量（`active + retired`）の上限は `1 GiB` です。アプリ終了時はすべて即座に破棄・削除されます。
 - **メタデータ方針:** `com.apple.quarantine` は保持し、`com.apple.ResourceFork`、カスタム拡張属性、ACL、変更不可/追記フラグは除去して権限 `0o400` で配置します。
 
+## Homebrew でインストール
+
+```sh
+brew tap curedbylethe/tap
+brew install curedbylethe/tap/poros
+```
+
+Homebrew 7 では、先に `brew trust --formula curedbylethe/tap/poros` の実行を求められることがあります。Swift 5.9 以降が必要です。お使いの Mac で Poros をコンパイルし、アドホック署名します。更新やアンインストールの前に Poros を終了してください。終了するとセッションの一覧は消えます。
+
 ## ビルドと使い方
 
 macOS 13 以降、Swift 5.9 以降と macOS SDK が必要です。リポジトリのルートで実行します。

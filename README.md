@@ -16,6 +16,15 @@ Unlike earlier reference-only prototypes, `poros add` now stages CLI-owned snaps
 - **Retention and quotas:** Removed, cleared, or evicted (>20) items leave the shelf immediately and remain readable on disk for a `30 s` grace period (`activeDrags == 0`), pinned across active drags. Total logical staged bytes (`active + retired`) are capped at `1 GiB`. Quitting Poros discards the session and deletes staged objects immediately.
 - **Metadata policy:** `com.apple.quarantine` is preserved; `com.apple.ResourceFork`, custom xattrs, ACLs, and immutable/append BSD flags are stripped; staged snapshots have mode `0o400` and `nlink == 1`.
 
+## Install with Homebrew
+
+```sh
+brew tap curedbylethe/tap
+brew install curedbylethe/tap/poros
+```
+
+Homebrew 7 may ask you to run `brew trust --formula curedbylethe/tap/poros` first. The formula uses your Mac’s Swift toolchain to compile Poros and sign the app ad hoc. It requires Swift 5.9 or later. Quit Poros before upgrading or uninstalling it. Quitting discards the session shelf.
+
 ## Build and install
 
 Use a graphical macOS session, macOS 13+ SDK and Swift 5.9+. The build targets the host architecture. Local evidence covers arm64 on macOS 27.0.1 only. Quit any old Poros first. **Quitting discards the session shelf and staged snapshots.** From the repository root:
@@ -51,7 +60,7 @@ Use trusted directories you own. No sudo, configuration edits, login item or aut
 - `poros list` prints a JSON array of staged filenames, or `[]` when stopped. `poros list --json` returns objects with `id`, `name`, `size` and `method` (`"clone"` or `"copy"`) in shelf order, without exposing temporary spool paths or original paths.
 - `poros remove ID` retires one entry using its session UUID. Malformed IDs are usage errors. Unknown IDs fail even when stopped.
 - `poros status` prints `running N` or `stopped 0`. `poros status --json` prints e.g. `{"count":2,"state":"running"}`. Unavailable services produce errors.
-- `poros help`, `--help` and `--version` run locally (`poros 0.3`).
+- `poros help`, `--help` and `--version` run locally (`poros 1.0.0`).
 
 Mutations succeed silently. Errors go to stderr. Exit codes are 0 success, 2 usage or UTF-8, 3 missing path or ID, 4 access denied (or 10 s open timeout), 5 service startup, contention or unsafe endpoint, 6 incompatible version, 7 rejected type, volume, quota or invalid object, 8 lost or invalid reply. **After exit 8 inspect `poros list` before retrying.** A mutation may have committed.
 

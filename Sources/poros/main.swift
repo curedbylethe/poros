@@ -90,7 +90,7 @@ do {
     }
     switch args {
     case ["help"], ["--help"]: print(usage)
-    case ["--version"]: print("poros 0.3")
+    case ["--version"]: print("poros 1.0.0")
     default:
         if args.first == "add" {
             if args == ["add", "--stdin0"] {
