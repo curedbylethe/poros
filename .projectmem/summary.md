@@ -1,6 +1,6 @@
 # projectmem - poros
 
-_Last updated: 2026-12-14_
+_Last updated: 2026-12-15_
 
 ## Project purpose
 **[日本語のドキュメントは README_ja.md にあります →](README_ja.md)**
@@ -13,16 +13,17 @@ _Last updated: 2026-12-14_
   - Partial attempt: Checked socket peer PID and bundle before transmission, disabled launch substitution, snapshot drag selection and validate entire set. Live smoke passed. Signer authentication and interactive drops remain unverified.
 - [OPEN] #0002 Full panel opened empty misses inactive mini on first add and can remain open when switching to empty mini. (open)
   - Partial attempt: Show inactive mini on first full-panel admission. Order out full before empty guard. Native verification pending.
+- [DONE] #0019 PR #9 Appendix B instructions refer to the removed All N mini label. The redesigned transfer surface is the mini panel body. [verification/README.md:50] (fixed)
+- [DONE] #0018 PR #9 manifest loses stable-ID selection when reloadData emits selection change. Remove A after selecting C in A/B/C and C becomes deselected. [Sources/QuickDrop/ManifestView.swift:362] (fixed)
+- [DONE] #0017 PR #9 SVG generator discards unsupported command letters. A relative line can pass validation and silently change generated app geometry. [Tools/generate-assets.swift:18] (fixed)
+- [DONE] #0016 PR #9 manifest table focus disappears with zero selected rows. Native focus ring is disabled and custom outlines require selection. [Sources/QuickDrop/ManifestView.swift:324] (fixed)
+- [DONE] #0015 PR #9 custom drag previews pass screen coordinates to NSView.beginDraggingSession, which requires source-view coordinates. Footer previews start offset from the pointer. [Sources/QuickDrop/Controls.swift:15] (fixed)
+- [DONE] #0014 PR #9 mini handle cannot start file drags: MiniDragView.shelf is never assigned, so mouseDragged exits at let shelf. [Sources/QuickDrop/Controls.swift:387] (fixed)
 - [DONE] #0012 GitHub refused feature branch push because OAuth App lacks workflow scope for .github/workflows/macos.yml. (fixed)
 - [DONE] #0011 Issue #3 review 15d7ec0. Command substitution strips trailing newlines from readlink targets. A mismatched CLI link passes upgrade and uninstall checks. [install.sh:34] (fixed)
 - [DONE] #0010 Live Yazi PTY first cold admission finished after the 3s shelf assertion (running 1). (fixed)
 - [DONE] #0009 Yazi 26.9.1 selected values lack .spec. Batch add fails at poros.yazi/main.lua:4 in the PTY test. (fixed)
-- [DONE] #0008 Installed CLI status returns launch failure under disposable My Apps during verification/install.zsh. (fixed)
-- [DONE] #0007 Poros panel stays in cmux when user switches to Safari. Check Spaces and fullscreen behavior. (fixed)
-- [DONE] #0004 Concurrent clients can observe a socket before chmod or a crash can leave that mode behind. Guard stale cleanup against unexpected nodes. (fixed)
-- [DONE] #0003 XCTestCase.bind shadows Darwin.bind in socket recovery test. (fixed)
-- [DONE] #0001 Socket.swift fails to compile when copying signed CChar into raw address bytes. (fixed)
-- [DONE] #legacy_1950 Legacy issue: Fix mini window transition animation (fixed)
+- ...and 6 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
 - Use the researched per-user Unix stream socket for the local CLI slice. Keep existing unsandboxed build with a new bundle ID, no FDA requirement and no clipboard input. Receiver access remains unproven.
@@ -30,7 +31,6 @@ _Last updated: 2026-12-14_
 - Adopt Candidate E (CLI-owned APFS snapshot staging, Protocol v3, 30s grace, 128 MiB copy cap, 1 GiB quota, filename/descriptor list). Keep Poros.app packaging, zero GUI entitlements/FDA, and Helix constant commands. Same-UID socket auth and Appendix B hashes remain release-blocking. [Sources/PorosCore/]
 
 ## Notes
-- gotcha: Sandboxed macOS app sees confstr(_CS_DARWIN_USER_TEMP_DIR) as its container temp, not unsandboxed user temp; a sandboxed GUI cannot reach the current unsandboxed CLI Unix socket by the same path.
 - gotcha: On macOS 27, ad-hoc sandboxed app App Group containerURL resolves but writes fail EPERM; ad-hoc wired signing has only a cdhash designated requirement, so team-anchored XPC/audit-token peer identity needs a real signing identity.
 - gotcha: Launch Services document-open sandbox extension grants content read and covers directory descendants, but grants follow the path across regular-file replacement; symlink swap and retained POSIX-denied files remain denied. Security-scoped bookmarks follow inode/rename and are revoked by...
 - Decision record verification/decision-record.md documents issue #1 authority gates: path-only IPC still fails for sandboxed content access and same-account socket trust; recommended signed sandboxed GUI with OS-mediated grants remains pending maintainer approval. Native recipient receipt with... [verification/decision-record.md]
@@ -40,6 +40,7 @@ _Last updated: 2026-12-14_
 - Spool-probe feasibility (verification/spool-probe/) verified CLI fclonefileat staging for Desktop/Documents/Downloads without FDA, GUI TCC, bookmarks, App Groups, or paid signing; interactive native drag hashes remain manual in Appendix B. [verification/decision-record.md]
 - gotcha: open/openat without O_NONBLOCK hangs indefinitely on a FIFO before fstat runs; also unsandboxed ad-hoc CLI under launchd triggers tccd AUTHREQ_PROMPTING for Desktop instead of immediate EPERM. [verification/spool-probe/SpoolCommon.swift:235]
 - gotcha: xctest default umask(0o022) races bind() vs chmod(0o600) in concurrent cold-start tests unless umask(0o077) is set like PorosGUI; Launch Services also needs ~0.25s settle after pkill -x Poros before immediate cold relaunch. [Tests/PorosCoreTests/PorosTests.swift:309]
+- New feature: feat: redesign Poros GUI with Oblique Cut identity [Sources/QuickDrop/Controls.swift]
 
 ## Key files
 - `Sources/QuickDrop/main.swift`
