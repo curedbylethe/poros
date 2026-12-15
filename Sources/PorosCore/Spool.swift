@@ -1,7 +1,9 @@
 import Darwin
 import Foundation
 
-private let cloneFlags: UInt32 = 0x0001 | 0x0002 | 0x0008 | 0x0010 // CLONE_NOFOLLOW | CLONE_NOOWNERCOPY | CLONE_NOFOLLOW_ANY | CLONE_RESOLVE_BENEATH
+// CLONE_NOFOLLOW | CLONE_NOOWNERCOPY; destination is one validated filename, so
+// newer path-resolution flags are unnecessary and break older macOS targets.
+private let cloneFlags: UInt32 = 0x0001 | 0x0002
 private let forbiddenBSDFlags = UInt32(UF_IMMUTABLE | UF_APPEND | SF_IMMUTABLE | SF_APPEND)
 
 package struct SpoolPolicy {
