@@ -33,8 +33,7 @@ final class FloatingPanel: NSPanel {
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
-        if modifiers == .command, let key = event.charactersIgnoringModifiers?.lowercased() {
+        if event.modifierFlags.contains(.command), let key = event.charactersIgnoringModifiers?.lowercased() {
             switch key {
             case "q":
                 NSApp.terminate(nil)
@@ -76,8 +75,7 @@ final class MiniPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
-        if modifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "q" {
+        if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers?.lowercased() == "q" {
             NSApp.terminate(nil)
             return true
         }
@@ -141,12 +139,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         miniPanel.isReleasedWhenClosed = false
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        let template = Bundle.main.url(forResource: "ObliqueCutTemplate", withExtension: "png")
-            .flatMap { NSImage(contentsOf: $0) }
-            ?? NSImage(named: "ObliqueCutTemplate")
-        if let template {
+        if let template = Bundle.main.image(forResource: "ObliqueCutTemplate") {
             template.isTemplate = true
-            template.size = NSSize(width: 18, height: 18)
             statusItem.button?.image = template
             statusItem.button?.imagePosition = .imageOnly
         } else {

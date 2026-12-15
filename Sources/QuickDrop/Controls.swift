@@ -98,10 +98,17 @@ class HoverControl: NSControl {
 
     override func keyDown(with event: NSEvent) {
         if event.keyCode == 49 || event.keyCode == 36 || event.keyCode == 76 {
-            if isEnabled { onClick?() }
+            guard !event.isARepeat, isEnabled else { return }
+            onClick?()
         } else {
             super.keyDown(with: event)
         }
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        guard isEnabled, let onClick else { return false }
+        onClick()
+        return true
     }
 
     override func becomeFirstResponder() -> Bool {
@@ -199,8 +206,6 @@ final class DragButton: NSView, NSDraggingSource {
     private var activeDragIDs: [UUID] = []
     private var mouseDownEvent: NSEvent?
     private var isDragging = false
-    private var trackingArea: NSTrackingArea?
-    private var isHovered = false
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
@@ -215,29 +220,6 @@ final class DragButton: NSView, NSDraggingSource {
 
     required init?(coder: NSCoder) {
         super.init(coder: coder)
-    }
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let trackingArea { removeTrackingArea(trackingArea) }
-        let area = NSTrackingArea(
-            rect: bounds,
-            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
-            owner: self,
-            userInfo: nil
-        )
-        addTrackingArea(area)
-        trackingArea = area
-    }
-
-    override func mouseEntered(with event: NSEvent) {
-        isHovered = true
-        needsDisplay = true
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        isHovered = false
-        needsDisplay = true
     }
 
     override func resetCursorRects() {
@@ -269,7 +251,7 @@ final class DragButton: NSView, NSDraggingSource {
         if window?.firstResponder === self {
             let path = NSBezierPath(rect: bounds.insetBy(dx: 1, dy: 1))
             path.lineWidth = 2
-            theme.foreground.setStroke()
+            theme.background.setStroke()
             path.stroke()
         }
     }
@@ -353,8 +335,6 @@ final class MiniDragView: NSView, NSDraggingSource {
     private var activeDragIDs: [UUID] = []
     private var mouseDownEvent: NSEvent?
     private var isDragging = false
-    private var trackingArea: NSTrackingArea?
-    private var isHovered = false
     private var windowDragStartMouse: NSPoint?
     private var windowDragStartOrigin: NSPoint?
 
@@ -372,27 +352,10 @@ final class MiniDragView: NSView, NSDraggingSource {
         super.init(coder: coder)
     }
 
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let trackingArea { removeTrackingArea(trackingArea) }
-        let area = NSTrackingArea(
-            rect: bounds,
-            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
-            owner: self,
-            userInfo: nil
-        )
-        addTrackingArea(area)
-        trackingArea = area
-    }
-
-    override func mouseEntered(with event: NSEvent) {
-        isHovered = true
-        needsDisplay = true
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        isHovered = false
-        needsDisplay = true
+    override func accessibilityPerformPress() -> Bool {
+        guard !isInactive else { return false }
+        onExpand?()
+        return true
     }
 
     override func resetCursorRects() {
@@ -447,7 +410,8 @@ final class MiniDragView: NSView, NSDraggingSource {
             windowDragStartOrigin = nil
             return
         }
-        if !isDragging && !isInactive {
+        if !isDragging && !isInactive,
+           bounds.contains(convert(event.locationInWindow, from: nil)) {
             onExpand?()
         }
         mouseDownEvent = nil
