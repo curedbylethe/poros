@@ -119,6 +119,15 @@ package enum Put {
         guard staging >= 0 else { throw error("Cannot open temporary directory.", name: directory) }
         defer { close(staging) }
 
+        // The destination may grant inherited access even when the requested mode is 0700.
+        guard let emptyACL = acl_init(0) else { throw error("Cannot prepare private staging.") }
+        let clearedACL = acl_set_fd(staging, emptyACL)
+        let aclError = errno
+        acl_free(UnsafeMutableRawPointer(emptyACL))
+        guard clearedACL == 0 || aclError == ENOTSUP || aclError == EOPNOTSUPP else {
+            throw error("Cannot clear inherited staging permissions.", name: directory, errno: aclError)
+        }
+
         // Reserving every basename here detects collisions under the destination file system's naming rules.
         var reserved: [Int32] = []
         defer {

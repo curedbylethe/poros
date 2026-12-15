@@ -82,6 +82,12 @@ final class PorosTests: XCTestCase {
 
         let destination = root + "/output"
         try files.createDirectory(atPath: destination, withIntermediateDirectories: false)
+        let inheritACL = Process()
+        inheritACL.executableURL = URL(fileURLWithPath: "/bin/chmod")
+        inheritACL.arguments = ["+a", "everyone allow list,search,file_inherit,directory_inherit", destination]
+        try inheritACL.run()
+        inheritACL.waitUntilExit()
+        XCTAssertEqual(inheritACL.terminationStatus, 0)
         let request = try Request(op: .put, selection: .all)
         var received: [Int32] = []
         _ = try endpoint.send(request, consumeFiles: { opened in
@@ -101,7 +107,13 @@ final class PorosTests: XCTestCase {
                                 &copiedQuarantine, copiedQuarantine.count, 0, 0), quarantine.count)
         XCTAssertEqual(copiedQuarantine, quarantine)
         for name in names {
-            XCTAssertEqual(try String(contentsOfFile: destination + "/" + name, encoding: .utf8), name)
+            let path = destination + "/" + name
+            XCTAssertEqual(try String(contentsOfFile: path, encoding: .utf8), name)
+            if let acl = acl_get_file(path, ACL_TYPE_EXTENDED) {
+                defer { acl_free(UnsafeMutableRawPointer(acl)) }
+                var entry: acl_entry_t?
+                XCTAssertNotEqual(acl_get_entry(acl, ACL_FIRST_ENTRY.rawValue, &entry), 0)
+            }
         }
     }
 
