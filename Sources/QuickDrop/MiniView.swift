@@ -32,7 +32,6 @@ final class MiniRootView: NSView {
     private let dragView = MiniDragView()
     private let expandButton = MiniExpandButton()
     private(set) var items: [ClipItem] = []
-    private(set) var isInactive = false
     var onExpand: (() -> Void)? {
         didSet {
             dragView.onExpand = onExpand
@@ -57,7 +56,6 @@ final class MiniRootView: NSView {
 
     func configure(items: [ClipItem], isInactive: Bool) {
         self.items = items
-        self.isInactive = isInactive
         dragView.items = items
         dragView.isInactive = isInactive
         dragView.setAccessibilityLabel(
