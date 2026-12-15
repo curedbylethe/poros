@@ -461,6 +461,7 @@ final class ManifestRootView: NSView, NSTableViewDataSource, NSTableViewDelegate
             )
         }
         tableView.needsDisplay = true
+        needsDisplay = true
     }
 
     override func viewDidChangeEffectiveAppearance() {
@@ -590,6 +591,14 @@ final class ManifestRootView: NSView, NSTableViewDataSource, NSTableViewDelegate
         NSRect(x: 0, y: bounds.height - Self.border, width: bounds.width, height: Self.border).fill()
         NSRect(x: 0, y: 0, width: Self.border, height: bounds.height).fill()
         NSRect(x: bounds.width - Self.border, y: 0, width: Self.border, height: bounds.height).fill()
+
+        let tableFocused = (window?.firstResponder === tableView) && tableView.keyboardFocusActive
+        if tableFocused && selectedIDs.isEmpty && !items.isEmpty {
+            let path = NSBezierPath(rect: scrollView.frame.insetBy(dx: 1, dy: 1))
+            path.lineWidth = 2
+            theme.foreground.setStroke()
+            path.stroke()
+        }
     }
 
     private func selectAll() {
