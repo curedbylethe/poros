@@ -12,14 +12,7 @@ func makeStagedDraggingItems(
     event: NSEvent,
     view: NSView
 ) -> [NSDraggingItem] {
-    let screenPoint: NSPoint
-    if let window = view.window {
-        screenPoint = window.convertToScreen(
-            NSRect(origin: event.locationInWindow, size: .zero)
-        ).origin
-    } else {
-        screenPoint = event.locationInWindow
-    }
+    let point = view.convert(event.locationInWindow, from: nil)
     let previewSize = DragPreview.size
     let preview = DragPreview.make(items: items, theme: PorosTheme(view: view))
     let clear = NSImage(size: NSSize(width: 1, height: 1))
@@ -28,8 +21,8 @@ func makeStagedDraggingItems(
         if index == 0 {
             draggingItem.setDraggingFrame(
                 NSRect(
-                    x: screenPoint.x + 10,
-                    y: screenPoint.y - previewSize.height - 10,
+                    x: point.x + 10,
+                    y: point.y + 10,
                     width: previewSize.width,
                     height: previewSize.height
                 ),
@@ -37,7 +30,7 @@ func makeStagedDraggingItems(
             )
         } else {
             draggingItem.setDraggingFrame(
-                NSRect(x: screenPoint.x, y: screenPoint.y, width: 1, height: 1),
+                NSRect(x: point.x, y: point.y, width: 1, height: 1),
                 contents: clear
             )
         }
