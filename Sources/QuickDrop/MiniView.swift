@@ -54,6 +54,10 @@ final class MiniRootView: NSView {
         super.init(coder: coder)
     }
 
+    func configure(shelf: Shelf) {
+        dragView.shelf = shelf
+    }
+
     func configure(items: [ClipItem], isInactive: Bool) {
         self.items = items
         dragView.items = items
