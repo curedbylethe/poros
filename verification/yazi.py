@@ -30,7 +30,7 @@ if live and shelf():
 
 with tempfile.TemporaryDirectory(dir="/private/tmp") as tmp:
     root = Path(tmp).resolve()
-    files = root / "files"
+    files = root / "files '雪'"
     files.mkdir()
     names = ["-dash", "a 'quote' \"double\"", "z\nline", "雪", "$(touch INJECTED);&*"]
     if mode == ["--limit"]:
@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as tmp:
     if mode == ["--denied"]:
         Path(paths[-1]).chmod(0)
     config = root / "config"
-    shutil.copytree(example / "poros.yazi", config / "plugins/poros.yazi")
+    shutil.copytree(build / "Poros.app/Contents/Resources/poros.yazi", config / "plugins/poros.yazi")
     shutil.copy(example / "keymap-snippet.toml", config / "keymap.toml")
     log = root / "calls"
     log.touch()
@@ -51,15 +51,19 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as tmp:
 import json, os, sys
 with open(os.environ["CALLS"], "a") as log:
     print(json.dumps(sys.argv[1:]), file=log)
+if sys.argv[1:] == ["list", "--json"]:
+    with open(os.environ["CALLS"] + ".shelf") as shelf:
+        print(shelf.read())
+    sys.exit(0)
 if os.path.exists(os.environ["CALLS"] + ".fail"):
-    sys.exit("PorosFailureProbe")
+    sys.exit("PutDenied" if sys.argv[1] == "put" else "PorosFailureProbe")
 """)
     cli.chmod(0o755)
     pid, fd = pty.fork()
     if not pid:
         fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", 35, 120, 0, 0))
-        os.chdir(files)
-        os.environ.update(XDG_STATE_HOME=str(root), PWD=str(files), HOME=str(root),
+        os.chdir(root)
+        os.environ.update(XDG_STATE_HOME=str(root), PWD=str(root), HOME=str(root),
                           YAZI_CONFIG_HOME=str(config), TERM="xterm-256color",
                           PATH=str(build if live or mode == ["--unavailable"] else root) + ":" + os.environ["PATH"], CALLS=str(log))
         os.execvp("yazi", ["yazi", str(files)])
@@ -89,7 +93,7 @@ if os.path.exists(os.environ["CALLS"] + ".fail"):
             print("Yazi service failure passed")
             sys.exit(0)
         if live:
-            send(b";p", 3)
+            send(b";y", 3)
             before = shelf()
             deadline = time.monotonic() + 10
             while not before and time.monotonic() < deadline:
@@ -97,7 +101,7 @@ if os.path.exists(os.environ["CALLS"] + ".fail"):
                 before = shelf()
             assert len(before) == 1 and before[0] in sorted_names, before
             send(b"\x01")
-            screen = send(b";p", 4)
+            screen = send(b";y", 4)
             if mode != ["--live"]:
                 reason = b"access" if mode == ["--denied"] else b"limit"
                 assert reason in screen and shelf() == before, (shelf(), reason in screen)
@@ -106,14 +110,14 @@ if os.path.exists(os.environ["CALLS"] + ".fail"):
                 expected_shelf = sorted_names + before
             assert shelf() == expected_shelf, (shelf(), expected_shelf)
         else:
-            send(b";p")
+            send(b";y")
             assert len(calls()) == 1 and calls()[0] in [["add", "--", p] for p in paths], calls()
             send(b"\x01")
             log.with_suffix(".fail").touch()
-            screen = send(b";p")
+            screen = send(b";y")
             assert b"Failure" in screen, calls()
             log.with_suffix(".fail").unlink()
-            send(b";p")
+            send(b";y")
             assert calls()[1:] == [["add", "--", *paths]] * 2, calls()
         send(b";s")
         send(b";h")
@@ -128,8 +132,64 @@ if os.path.exists(os.environ["CALLS"] + ".fail"):
         send(b"y")
         if live:
             assert shelf() == [], shelf()
+            if mode == ["--live"]:
+                source = root / "Poros live 'put' 雪"
+                source.write_bytes(b"Yazi Put bytes\x00")
+                subprocess.run([build / "poros", "add", "--", source], check=True)
+                send(b";p", 4)
+                copied = files / source.name
+                assert copied.read_bytes() == source.read_bytes() and shelf() == [source.name]
+                copied.unlink()
+                subprocess.run([build / "poros", "clear"], check=True)
         else:
             assert calls()[3:] == [["show"], ["hide"], ["clear"]], calls()
+            put_log_start = len(calls())
+            listing = log.with_suffix(".shelf")
+            listing.write_text("[]")
+            screen = send(b";p")
+            assert b"Poros shelf is empty" in screen, screen[-400:]
+            listing.write_text("invalid JSON")
+            screen = send(b";p")
+            assert b"Invalid Poros shelf listing" in screen, screen[-400:]
+
+            items = [
+                {"id": f"00000000-0000-0000-0000-{i:012d}", "name": name}
+                for i, name in enumerate(["first 'quote'", "z\nline", "雪"], 1)
+            ]
+            listing.write_text(json.dumps(items[:1]))
+            send(b";p")
+            listing.write_text(json.dumps(items))
+            screen = send(b";p")
+            assert b"first 'quote'" in screen and b"z\\nline" in screen, screen[-400:]
+            send(b"b")
+            send(b"a")
+            send(b"b")
+            # A newly listed item must never replace a displayed item or join the batch.
+            listing.write_text(json.dumps(list(reversed(items)) + [
+                {"id": "00000000-0000-0000-0000-000000000004", "name": "new entry"}
+            ]))
+            send(b"c")
+            send(b"\r")
+            listing.write_text(json.dumps(items))
+            send(b";p")
+            send(b"*")
+            send(b";p")
+            send(b"a")
+            send(b"\x1b")
+            log.with_suffix(".fail").touch()
+            listing.write_text(json.dumps(items[:1]))
+            screen = send(b";p")
+            assert b"PutDenied" in screen, screen[-400:]
+            ids = [item["id"] for item in items]
+            list_call = ["list", "--json"]
+            assert calls()[put_log_start:] == [
+                list_call, list_call,
+                list_call, ["put", ids[0], "--to", str(files)],
+                list_call, ["put", ids[0], ids[2], "--to", str(files)],
+                list_call, ["put", *ids, "--to", str(files)],
+                list_call,
+                list_call, ["put", ids[0], "--to", str(files)],
+            ], calls()[put_log_start:]
         assert sorted(p.name for p in files.iterdir()) == sorted(names)
         print("Yazi bindings passed")
     finally:

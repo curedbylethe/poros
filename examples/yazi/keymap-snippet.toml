@@ -1,7 +1,12 @@
 [[mgr.prepend_keymap]]
-on = [";", "p"]
+on = [";", "y"]
 run = "plugin poros add"
-desc = "Poros add"
+desc = "Poros Yank"
+
+[[mgr.prepend_keymap]]
+on = [";", "p"]
+run = "plugin poros put"
+desc = "Poros Put"
 
 [[mgr.prepend_keymap]]
 on = [";", "s"]

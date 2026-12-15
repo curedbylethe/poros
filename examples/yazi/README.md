@@ -1,21 +1,31 @@
 # Poros for Yazi 26.9.1 on macOS
 
-[Install Poros](../../README.md#build-and-install) first. From the repository root, run the following in the shell that starts Yazi.
+[Build and install Poros](../../README.md#build-and-install) with `poros put`
+support. The signed app includes the adapter. Run these commands in the shell
+you use to launch Yazi:
 
 ```sh
-export PATH="$HOME/.local/bin:$PATH"
+export PATH="${POROS_BIN_DIR:-$HOME/.local/bin}:$PATH"
+app="${POROS_APP_DIR:-$HOME/Applications}/Poros.app"
 config="${YAZI_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/yazi}"
-mkdir -p "$config/plugins/poros.yazi"
-cp -i examples/yazi/poros.yazi/main.lua "$config/plugins/poros.yazi/"
-poros --version
+mkdir -p "$config/plugins"
+cp -Ri "$app/Contents/Resources/poros.yazi" "$config/plugins/"
+command -v poros
+poros help
 ```
 
-Merge [keymap-snippet.toml](keymap-snippet.toml) into `$config/keymap.toml`.
-Replace the old `; p` shell binding and resolve any conflicting keys. Restart
-Yazi. Keep the PATH setting in your shell startup file using an absolute path
-for future sessions. No Lua setup, Swift clipboard helper or shell wrapper is needed.
+Confirm that `poros help` lists `poros put`. Merge the two Yank and Put entries
+from [keymap-snippet.toml](keymap-snippet.toml) into `$config/keymap.toml`.
+Show, Hide, and Clear are optional. Remove the old Poros `; p` Add entry.
+If another binding uses `; p` or `; y`, move it or change the Poros sequence in
+the snippet before merging. Yazi's ordinary `y` and `p` stay available.
+Launch Yazi again from the same shell. Keep the bin directory on PATH for future
+sessions. The Poros installer leaves your Yazi configuration alone.
 
-- `; p` adds all selected paths in the active tab. With no selection it adds the hovered item.
+- `; y` yanks selected files in the active tab into Poros. With no selection it yanks the hovered file.
+- `; p` copies from the shelf into the active tab's directory. A single item copies immediately.
+  For several items, use the displayed letter keys to toggle entries. Press Enter
+  to copy the selection, `*` to copy all displayed entries, or Esc to cancel.
 - `; s` shows the shelf.
 - `; h` hides the shelf and keeps its entries.
 - `; c` asks before clearing the entire shelf. Clearing keeps source files intact.
@@ -23,15 +33,17 @@ for future sessions. No Lua setup, Swift clipboard helper or shell wrapper is ne
 The plugin snapshots paths once, sorts them by byte order and runs one
 `poros add -- PATH...` command with separate arguments. Use regular local
 file URLs (directories, virtual, and remote URLs reject the whole batch).
-Poros validates, snapshots, and enforces the 20-entry shelf limit. The plugin
-leaves selection intact and reports failures in Yazi. If the result is
-uncertain, check `poros list` before trying again. Only a user drag releases
-files to another app.
+Poros validates, snapshots, and enforces the 20-entry shelf limit. Put passes
+the UUIDs from the displayed list to Poros, so a shelf change cannot substitute
+another file. Put keeps the shelf intact and refuses to overwrite files. The
+plugin leaves Yazi's selection intact and reports failures in Yazi. If a Put
+result is uncertain, inspect the destination before retrying.
 
 ## Check
 
-Run `python3 verification/yazi.py` from the repository root with Yazi on PATH.
-The check uses temporary files, a private Yazi configuration and a fake CLI.
+Run `./build.sh` and `python3 verification/yazi.py` from the repository root
+with Yazi on PATH. The check loads the plugin from the built app in a private
+Yazi configuration and records arguments to a fake CLI.
 For a real CLI check, reserve an empty disposable shelf and run
 `python3 verification/yazi.py --live`. This opens the app and clears the test
 entries. Avoid concurrent shelf changes. Check native drag receipt separately

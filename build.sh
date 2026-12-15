@@ -23,6 +23,7 @@ cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 cp Resources/ObliqueCutTemplate.png Resources/ObliqueCutTemplate@2x.png "$APP/Contents/Resources/"
 
 cp LICENSE "$APP/Contents/Resources/"
+cp -R examples/yazi/poros.yazi "$APP/Contents/Resources/"
 cp .build/release/poros "$APP/Contents/MacOS/poros-cli"
 # Keep a stable local identity when available.
 IDENTITY=${CODESIGN_IDENTITY:-$(security find-identity -v -p codesigning \
