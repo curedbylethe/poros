@@ -4,7 +4,10 @@ import PorosCore
 let usage = """
 poros add [--] PATH... | poros add --stdin0
 poros show | hide | clear | remove ID | quit
-poros list [--json]     Staged names, or objects with id, name, size and method
+poros list [--json | --numbered]
+poros put SELECTION [--to DIR] | poros put --all [--to DIR]
+    Use numbers, inclusive ranges (1,3,6...9), or shelf UUIDs.
+    Copy into DIR or the working directory without replacing existing files.
 poros status [--json]   Service state and item count
 poros help | --help | --version
 """
@@ -93,6 +96,21 @@ struct Status: Encodable {
     let count: Int
 }
 
+func putArguments(_ arguments: ArraySlice<String>, cwd: String) throws -> (PutSelection, String) {
+    var selectors: [String] = []
+    var directory: String?
+    var remaining = arguments
+    while let next = remaining.popFirst() {
+        if next == "--to" {
+            guard directory == nil, let value = remaining.popFirst(), !value.isEmpty else { throw Failure.usage }
+            directory = value
+        } else {
+            selectors.append(next)
+        }
+    }
+    return (try PutSelection(selectors), directory ?? cwd)
+}
+
 var operation = "arguments"
 var rawPaths: [String] = []
 let cwd = FileManager.default.currentDirectoryPath
@@ -142,6 +160,16 @@ do {
                 batch.cleanup()
                 throw error
             }
+        } else if args.first == "put" {
+            let (selection, directory) = try putArguments(args.dropFirst(), cwd: cwd)
+            let request = try Request(op: .put, selection: selection)
+            let app = try pairedApp()
+            _ = try Endpoint().send(
+                request,
+                verify: { try verify($0, app: app) },
+                consumeFiles: { files in print(try json(Put.copy(files, to: directory))) },
+                launch: { try launch(app) }
+            )
         } else {
             let detailed = args.count == 2 && args.last == "--json"
             let request = try Request(nonAddArguments: args)
@@ -149,7 +177,11 @@ do {
             let reply = try Endpoint().send(request, verify: { try verify($0, app: app) }, launch: { try launch(app) })
             switch request.op {
             case .list:
-                if detailed {
+                if args.last == "--numbered" {
+                    for (index, item) in reply.items.enumerated() {
+                        print("\(index + 1)  \(try json(item.name))")
+                    }
+                } else if detailed {
                     print(try json(reply.items))
                 } else {
                     print(try json(reply.items.map(\.name)))
@@ -164,8 +196,17 @@ do {
     }
 } catch {
     let pathError = error as? PathFailure
-    let failure = pathError?.failure ?? (error as? Failure) ?? .unavailable
+    let putError = error as? PutError
+    let failure = putError?.code ?? pathError?.failure ?? (error as? Failure) ?? .unavailable
     var message = (error as? ServiceError)?.rawValue ?? failure.message
+    if operation == "put" && failure == .missing { message = "Shelf is empty or a selected entry is absent." }
+    if let putError {
+        message = putError.message
+        if let name = putError.name { message += " " + name.debugDescription }
+        if !putError.completed.isEmpty {
+            message += " Completed files: " + ((try? json(putError.completed)) ?? putError.completed.debugDescription)
+        }
+    }
     if operation == "remove" && failure == .missing { message = "Unknown shelf ID." }
     if let pathError {
         if pathError.timedOut { message += " (timed out waiting for folder permission)" }

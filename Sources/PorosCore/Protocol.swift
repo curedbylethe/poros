@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
 
-package let protocolVersion = 3
+package let protocolVersion = 4
 
 package enum Failure: Int32, Error, Codable {
     case usage = 2, missing, denied, unavailable, incompatible, rejected, unknown
@@ -19,7 +19,7 @@ package enum Failure: Int32, Error, Codable {
     }
 }
 
-package enum Operation: String, Codable { case add, list, clear, show, hide, remove, status }
+package enum Operation: String, Codable { case add, list, clear, show, hide, remove, status, put }
 
 package enum StageMethod: String, Codable, Equatable { case clone, copy }
 
@@ -66,6 +66,7 @@ package struct Request: Codable {
     package let batchId: UUID?
     package let objects: [StagedRef]?
     package let id: UUID?
+    package let selection: PutSelection?
 
     package static let limit = 128 * 1024
 
@@ -92,13 +93,17 @@ package struct Request: Codable {
         return Array(operands)
     }
 
-    package init(op: Operation, batchId: UUID? = nil, objects: [StagedRef]? = nil, id: UUID? = nil) throws {
+    package init(
+        op: Operation, batchId: UUID? = nil, objects: [StagedRef]? = nil,
+        id: UUID? = nil, selection: PutSelection? = nil
+    ) throws {
         self.v = protocolVersion
         self.op = op
         self.token = UUID()
         self.batchId = batchId
         self.objects = objects
         self.id = id
+        self.selection = selection
         try validate()
     }
 
@@ -115,7 +120,8 @@ package struct Request: Codable {
         } else {
             parsedID = nil
         }
-        if (operation == .list || operation == .status) && operands == ["--json"] {
+        if ((operation == .list || operation == .status) && operands == ["--json"])
+            || (operation == .list && operands == ["--numbered"]) {
             operands = []
         }
         guard operands.isEmpty else { throw Failure.usage }
@@ -124,6 +130,7 @@ package struct Request: Codable {
 
     package func validate() throws {
         guard v == protocolVersion else { throw Failure.incompatible }
+        guard op == .put || selection == nil else { throw Failure.usage }
         switch op {
         case .add:
             guard batchId != nil, id == nil, let objects,
@@ -139,6 +146,9 @@ package struct Request: Codable {
             }
         case .remove:
             guard id != nil, batchId == nil, objects == nil else { throw Failure.usage }
+        case .put:
+            guard id == nil, batchId == nil, objects == nil, let selection else { throw Failure.usage }
+            try selection.validate()
         case .list, .clear, .status, .show, .hide:
             guard id == nil, batchId == nil, objects == nil else { throw Failure.usage }
         }

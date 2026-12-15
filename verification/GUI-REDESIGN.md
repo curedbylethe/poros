@@ -1,7 +1,7 @@
 # GUI redesign: Oblique Cut and native presentation
 
 This note records the implementation, deviations, and unresolved checks for the
-Poros interface specification. The CLI, Protocol v3, snapshot lifecycle, drag
+Poros interface specification. At the time of the redesign, the CLI, Protocol v3, snapshot lifecycle, drag
 pinning/retention, and same-UID trust model are unchanged.
 
 ## Vector source and generated assets
