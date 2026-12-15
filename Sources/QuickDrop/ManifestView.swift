@@ -355,13 +355,15 @@ final class ManifestRootView: NSView, NSTableViewDataSource, NSTableViewDelegate
     func update(items: [ClipItem]) {
         self.items = items
         let valid = Set(items.map(\.id))
-        selectedIDs.formIntersection(valid)
+        let retainedIDs = selectedIDs.intersection(valid)
+        selectedIDs = retainedIDs
         let theme = PorosTheme(view: self)
         tableView.backgroundColor = theme.background
         tableView.offered.removeAll()
         tableView.reloadData()
-        let rows = IndexSet(items.indices.filter { selectedIDs.contains(items[$0].id) })
+        let rows = IndexSet(items.indices.filter { retainedIDs.contains(items[$0].id) })
         tableView.selectRowIndexes(rows, byExtendingSelection: false)
+        selectedIDs = retainedIDs
         emptyView.isHidden = !items.isEmpty
         scrollView.isHidden = items.isEmpty
         if items.isEmpty {
