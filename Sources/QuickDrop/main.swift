@@ -128,6 +128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         miniRoot = MiniRootView(frame: NSRect(x: 0, y: 0, width: 235, height: 49))
+        miniRoot.configure(shelf: shelf)
         miniRoot.autoresizingMask = [.width, .height]
         miniRoot.onExpand = { [weak self] in
             self?.showFull()
