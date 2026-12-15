@@ -23,7 +23,7 @@ brew tap curedbylethe/tap
 brew install curedbylethe/tap/poros
 ```
 
-Homebrew 7 では、先に `brew trust --formula curedbylethe/tap/poros` の実行を求められることがあります。Swift 5.9 以降が必要です。お使いの Mac で Poros をコンパイルし、アドホック署名します。更新やアンインストールの前に Poros を終了してください。終了するとセッションの一覧は消えます。
+Homebrew 7 では、先に `brew trust --formula curedbylethe/tap/poros` の実行を求められることがあります。Swift 5.9 以降が必要です。お使いの Mac で Poros をコンパイルし、アドホック署名します。更新やアンインストールの前に `poros quit` で Poros を終了できます。このコマンドは終了を待ちます。終了すると一覧とスナップショットは消えます。
 
 ## ビルドと使い方
 

@@ -1,6 +1,6 @@
 #compdef poros
 if (( CURRENT == 2 )); then
-    compadd -- add show hide clear list remove status help --help --version
+    compadd -- add show hide clear list remove status quit help --help --version
 else
     case $words[2] in
         add)

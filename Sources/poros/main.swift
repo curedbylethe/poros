@@ -3,7 +3,7 @@ import PorosCore
 
 let usage = """
 poros add [--] PATH... | poros add --stdin0
-poros show | hide | clear | remove ID
+poros show | hide | clear | remove ID | quit
 poros list [--json]     Staged names, or objects with id, name, size and method
 poros status [--json]   Service state and item count
 poros help | --help | --version
@@ -58,6 +58,21 @@ func launch(_ app: URL) throws {
     guard done.wait(timeout: .now() + 6) == .success, success else { throw ServiceError.launch }
 }
 
+func quit(_ app: URL) throws {
+    let runningApps = NSRunningApplication.runningApplications(withBundleIdentifier: "local.poros")
+        .filter { !$0.isTerminated }
+    guard !runningApps.isEmpty else { return }
+    guard let running = runningApps.first(where: { matches($0, app) }) else {
+        throw ServiceError.unsafe
+    }
+    guard running.terminate() || running.isTerminated else { throw ServiceError.quit }
+    let deadline = DispatchTime.now() + .seconds(10)
+    while !running.isTerminated {
+        guard DispatchTime.now() < deadline else { throw ServiceError.quit }
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
+    }
+}
+
 func readPaths() throws -> [String] {
     var data = Data()
     while let chunk = try FileHandle.standardInput.read(upToCount: Request.limit + 1 - data.count), !chunk.isEmpty {
@@ -85,12 +100,13 @@ let cwd = FileManager.default.currentDirectoryPath
 do {
     let args = try (1..<Int(CommandLine.argc)).map { index -> String in
         guard let arg = String(validatingUTF8: CommandLine.unsafeArgv[index]!) else { throw Failure.usage }
-        if index == 1, PorosCore.Operation(rawValue: arg) != nil { operation = arg }
+        if index == 1, arg == "quit" || PorosCore.Operation(rawValue: arg) != nil { operation = arg }
         return arg
     }
     switch args {
     case ["help"], ["--help"]: print(usage)
     case ["--version"]: print("poros 1.0.0")
+    case ["quit"]: try quit(pairedApp())
     default:
         if args.first == "add" {
             if args == ["add", "--stdin0"] {

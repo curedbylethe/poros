@@ -24,6 +24,8 @@ def run(*args, data=None, code=0):
 assert run("status", "--json") == {"state": "stopped", "count": 0}
 run("hide")
 run("clear")
+run("quit")
+run("quit", "--json", code=2)
 run("add", "--stdin0", data=b"bad", code=2)
 run("add", "--stdin0", data=b"\xff\0", code=2)
 run("add", "--stdin0", data=b"a" * 131073, code=7)
@@ -87,4 +89,20 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as tmp:
         raise AssertionError("Poros did not exit after SIGTERM")
     assert not snapshot.exists() and paths[0].read_bytes() == b"updated-fixture"
     assert run("status", "--json") == {"state": "stopped", "count": 0}
-print("CLI smoke and SIGTERM shutdown passed.")
+    # Give Launch Services time to unregister the previous instance before relaunch.
+    time.sleep(0.3)
+    run("add", "--", paths[0])
+    [item] = run("list", "--json")
+    snapshot = Path(user_temp, "poros", "spool", "objects", item["id"], item["name"])
+    assert snapshot.is_file()
+    other_app = Path(tmp, "Other Poros.app")
+    subprocess.run(["ditto", "build/Poros.app", other_app], check=True, timeout=10)
+    result = subprocess.run([other_app / "Contents/MacOS/poros-cli", "quit"], capture_output=True, timeout=15)
+    assert result.returncode == 5 and b"unexpected running application" in result.stderr, result
+    assert snapshot.is_file()
+
+    run("quit")
+    assert not snapshot.exists() and paths[0].read_bytes() == b"updated-fixture"
+    assert run("status", "--json") == {"state": "stopped", "count": 0}
+    run("quit")
+print("CLI smoke, SIGTERM shutdown, and quit passed.")

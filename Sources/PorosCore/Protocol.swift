@@ -28,6 +28,7 @@ package enum ServiceError: String, Error {
     case busy = "Service busy."
     case unsafe = "Unsafe endpoint or unexpected running application."
     case launch = "Cannot launch paired Poros.app."
+    case quit = "Cannot quit paired Poros.app or termination timed out."
 }
 
 package struct StagedRef: Codable, Equatable {

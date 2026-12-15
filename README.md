@@ -23,7 +23,7 @@ brew tap curedbylethe/tap
 brew install curedbylethe/tap/poros
 ```
 
-Homebrew 7 may ask you to run `brew trust --formula curedbylethe/tap/poros` first. The formula uses your Mac’s Swift toolchain to compile Poros and sign the app ad hoc. It requires Swift 5.9 or later. Quit Poros before upgrading or uninstalling it. Quitting discards the session shelf.
+Homebrew 7 may ask you to run `brew trust --formula curedbylethe/tap/poros` first. The formula uses your Mac’s Swift toolchain to compile Poros and sign the app ad hoc. It requires Swift 5.9 or later. Quit Poros before upgrading or uninstalling it. Quitting discards the session shelf. You can run `poros quit && brew upgrade curedbylethe/tap/poros`.
 
 ## Build and install
 
@@ -57,6 +57,7 @@ Use trusted directories you own. No sudo, configuration edits, login item or aut
 - `poros add --stdin0` reads nonempty UTF-8 paths, each ending in NUL, through EOF. Empty input, empty records and incomplete final records fail. Example: `find Resources -type f -print0 | poros add --stdin0`. The CLI cannot detect an upstream producer failure that leaves complete records.
 - `poros show` opens the expanded panel. Only add and show launch the paired app. Add reveals the mini panel when hidden. Closing the full panel returns to mini when populated.
 - `poros hide` hides both panels without clearing the shelf. `poros clear` retires all staged entries. Both succeed while stopped. Quitting discards the session and deletes staged objects.
+- `poros quit` asks the paired app to quit and waits for it to exit. It succeeds if Poros is already stopped. Quitting deletes staged copies and leaves the original files intact.
 - `poros list` prints a JSON array of staged filenames, or `[]` when stopped. `poros list --json` returns objects with `id`, `name`, `size` and `method` (`"clone"` or `"copy"`) in shelf order, without exposing temporary spool paths or original paths.
 - `poros remove ID` retires one entry using its session UUID. Malformed IDs are usage errors. Unknown IDs fail even when stopped.
 - `poros status` prints `running N` or `stopped 0`. `poros status --json` prints e.g. `{"count":2,"state":"running"}`. Unavailable services produce errors.
