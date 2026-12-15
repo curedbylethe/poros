@@ -4,7 +4,7 @@
 
 Poros stages local files from a terminal into a floating macOS shelf as copy-only point-in-time snapshots (`NSDragOperation.copy`). Only a user drag releases native file URLs. The mini panel offers **all** entries. Expand it to inspect items and select rows. Poros never monitors or changes the general clipboard.
 
-**Local prototype only.** Use disposable, ordinary local files in a trusted account. Same-account processes can list or change the shelf. Do not grant Full Disk Access. Interactive FDA-off native recipient drag hashes remain pending manual Appendix B verification in [decision-record.md](verification/decision-record.md).
+Use ordinary local files in a trusted account. Other processes running as your user can access or change the shelf. Leave Full Disk Access off. See the [verification record](verification/README.md) for native drag coverage.
 
 ## Copy-only snapshot behavior
 
@@ -61,7 +61,7 @@ Use trusted directories you own. No sudo, configuration edits, login item or aut
 - `poros list` prints a JSON array of staged filenames, or `[]` when stopped. `poros list --json` returns objects with `id`, `name`, `size` and `method` (`"clone"` or `"copy"`) in shelf order, without exposing temporary spool paths or original paths.
 - `poros remove ID` retires one entry using its session UUID. Malformed IDs are usage errors. Unknown IDs fail even when stopped.
 - `poros status` prints `running N` or `stopped 0`. `poros status --json` prints e.g. `{"count":2,"state":"running"}`. Unavailable services produce errors.
-- `poros help`, `--help` and `--version` run locally (`poros 1.0.0`).
+- `poros help`, `--help` and `--version` run locally (`poros 1.0.1`).
 
 Mutations succeed silently. Errors go to stderr. Exit codes are 0 success, 2 usage or UTF-8, 3 missing path or ID, 4 access denied (or 10 s open timeout), 5 service startup, contention or unsafe endpoint, 6 incompatible version, 7 rejected type, volume, quota or invalid object, 8 lost or invalid reply. **After exit 8 inspect `poros list` before retrying.** A mutation may have committed.
 

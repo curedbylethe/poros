@@ -4,7 +4,7 @@
 
 ターミナルからローカルファイルをコピー専用の時点スナップショット（`NSDragOperation.copy`）として登録し、macOS のフローティングパネルから Mail やブラウザへドラッグできます。旧 ClipScylf のクリップボード監視は廃止しました。
 
-**ローカル試作版です。** 信頼されたアカウント内の使い捨ての通常ファイルのみに使用してください。同じユーザーで動く他プロセスはソケット経由で一覧取得・変更できます。フルディスクアクセスは付与しないでください。FDA 無効環境での実際の受信先ドラッグ検証（Appendix B）は [decision-record.md](verification/decision-record.md) にて手動確認待ちです。
+信頼できるアカウントで通常のローカルファイルに使用してください。同じユーザーで動く他のプロセスは一覧の取得や変更ができます。フルディスクアクセスは付与しないでください。ドラッグ操作の確認結果は [検証記録](verification/README.md) を参照してください。
 
 ## スナップショット動作
 
@@ -41,7 +41,7 @@ poros list
 poros clear
 ```
 
-使い捨てのローカルファイル専用の試作版です。既存の Poros を終了してからビルドしてください。終了すると一覧とスナップショットは消えます。`~/Applications/Poros.app` の中に Poros と poros-cli があり、`~/.local/bin/poros` は後者へのリンクです。保存先は環境変数 POROS_APP_DIR と POROS_BIN_DIR で指定できます。更新時は終了後に再ビルドして `./install.sh upgrade`、削除時は終了後に `./install.sh uninstall` を同じ設定で実行します。シェルや Yazi の設定は変更しません。
+既存の Poros を終了してからビルドしてください。終了すると一覧とスナップショットは消えます。`~/Applications/Poros.app` の中に Poros と poros-cli があり、`~/.local/bin/poros` は後者へのリンクです。保存先は環境変数 POROS_APP_DIR と POROS_BIN_DIR で指定できます。更新時は終了後に再ビルドして `./install.sh upgrade`、削除時は終了後に `./install.sh uninstall` を同じ設定で実行します。シェルや Yazi の設定は変更しません。
 
 [Yazi の設定](examples/yazi/README.md)では選択項目、未選択ならカーソル位置の項目を登録します。Finder のクリップボードにはコピーしません。[シェル補完と Helix](README.md#terminal-workflows)も参照してください。
 

@@ -41,7 +41,9 @@ python3 verification/benchmark-spool.py
 - `python3 verification/benchmark-spool.py`: passed; verified Desktop/Documents/Downloads `clone` SHA-256 parity with FDA off and zero GUI grants, 10 MiB `EXDEV` APFS DMG fallback copy, and latency/RSS metrics (section 11.3 of [decision-record.md](decision-record.md)).
 - `NSPasteboard.general.changeCount` remained `588` across the full suite.
 
-## Manual native verification (human required — pending)
+## Manual native verification
+
+The maintainer reported that the v1.0.0 drag receipt tests passed with Full Disk Access off. Per-destination hashes were not included in that report.
 
 Automated tests do **not** establish interactive AppKit drag-and-drop receipt in external apps. Keep Full Disk Access **off** for both terminal host and Poros, use disposable fixtures only, and record one row per attempt:
 

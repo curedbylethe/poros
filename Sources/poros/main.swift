@@ -105,7 +105,7 @@ do {
     }
     switch args {
     case ["help"], ["--help"]: print(usage)
-    case ["--version"]: print("poros 1.0.0")
+    case ["--version"]: print("poros 1.0.1")
     case ["quit"]: try quit(pairedApp())
     default:
         if args.first == "add" {
