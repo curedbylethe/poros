@@ -9,8 +9,8 @@ import time
 from pathlib import Path
 
 
-def run(*args, data=None, code=0):
-    result = subprocess.run(["build/poros", *args], input=data, capture_output=True, timeout=15)
+def run(*args, data=None, code=0, cli="build/poros"):
+    result = subprocess.run([cli, *args], input=data, capture_output=True, timeout=15)
     assert result.returncode == code, (args, result.returncode, result.stderr)
     if code:
         assert not result.stdout and result.stderr
@@ -19,6 +19,21 @@ def run(*args, data=None, code=0):
     if args[0] in ("status", "list"):
         return json.loads(result.stdout)
     assert not result.stdout
+
+
+def gui_pid(executable):
+    processes = subprocess.check_output(["ps", "-ax", "-o", "pid=", "-o", "comm="], text=True)
+    [pid] = [int(line.split(maxsplit=1)[0]) for line in processes.splitlines()
+             if line.split(maxsplit=1)[1:] == [str(executable.resolve())]]
+    return pid
+
+
+def wait_for_exit(pid):
+    for _ in range(100):
+        if subprocess.run(["ps", "-p", str(pid)], capture_output=True).returncode:
+            return
+        time.sleep(0.05)
+    raise AssertionError(f"Poros process {pid} did not exit")
 
 
 assert run("status", "--json") == {"state": "stopped", "count": 0}
@@ -76,17 +91,9 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as tmp:
     user_temp = subprocess.check_output(["getconf", "DARWIN_USER_TEMP_DIR"], text=True).strip()
     snapshot = Path(user_temp, "poros", "spool", "objects", item["id"], item["name"])
     assert snapshot.read_bytes() == b"updated-fixture"
-    executable = str(Path("build/Poros.app/Contents/MacOS/Poros").resolve())
-    processes = subprocess.check_output(["ps", "-ax", "-o", "pid=", "-o", "comm="], text=True)
-    [pid] = [int(line.split(maxsplit=1)[0]) for line in processes.splitlines()
-             if line.split(maxsplit=1)[1:] == [executable]]
+    pid = gui_pid(Path("build/Poros.app/Contents/MacOS/Poros"))
     os.kill(pid, signal.SIGTERM)
-    for _ in range(100):
-        if subprocess.run(["ps", "-p", str(pid)], capture_output=True).returncode:
-            break
-        time.sleep(0.05)
-    else:
-        raise AssertionError("Poros did not exit after SIGTERM")
+    wait_for_exit(pid)
     assert not snapshot.exists() and paths[0].read_bytes() == b"updated-fixture"
     assert run("status", "--json") == {"state": "stopped", "count": 0}
     # Give Launch Services time to unregister the previous instance before relaunch.
@@ -105,4 +112,17 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as tmp:
     assert not snapshot.exists() and paths[0].read_bytes() == b"updated-fixture"
     assert run("status", "--json") == {"state": "stopped", "count": 0}
     run("quit")
-print("CLI smoke, SIGTERM shutdown, and quit passed.")
+
+    # Remove only the executable in the disposable installation.
+    time.sleep(0.3)
+    other_cli = other_app / "Contents/MacOS/poros-cli"
+    run("add", "--", paths[0], cli=other_cli)
+    [item] = run("list", "--json", cli=other_cli)
+    snapshot = Path(user_temp, "poros", "spool", "objects", item["id"], item["name"])
+    assert snapshot.is_file()
+    other_executable = other_app / "Contents/MacOS/Poros"
+    pid = gui_pid(other_executable)
+    other_executable.unlink()
+    wait_for_exit(pid)
+    assert not snapshot.exists() and paths[0].read_bytes() == b"updated-fixture"
+print("CLI smoke, SIGTERM shutdown, quit, and executable removal passed.")

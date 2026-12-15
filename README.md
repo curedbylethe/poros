@@ -23,7 +23,7 @@ brew tap curedbylethe/tap
 brew install curedbylethe/tap/poros
 ```
 
-Homebrew 7 may ask you to run `brew trust --formula curedbylethe/tap/poros` first. The formula uses your Mac’s Swift toolchain to compile Poros and sign the app ad hoc. It requires Swift 5.9 or later. Quit Poros before upgrading or uninstalling it. Quitting discards the session shelf. You can run `poros quit && brew upgrade curedbylethe/tap/poros`.
+Homebrew 7 may ask you to run `brew trust --formula curedbylethe/tap/poros` first. The formula uses your Mac’s Swift toolchain to compile Poros and sign the app ad hoc. It requires Swift 5.9 or later. Poros quits when Homebrew removes its running executable. Quitting discards the session shelf. If Homebrew keeps the previous version on disk after an upgrade, use `poros quit` from that installation or Quit from its menu.
 
 ## Build and install
 

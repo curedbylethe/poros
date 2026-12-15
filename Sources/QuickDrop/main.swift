@@ -497,4 +497,18 @@ let terminationSignals = [SIGTERM, SIGINT].map { number in
     source.activate()
     return source
 }
-withExtendedLifetime(terminationSignals) { app.run() }
+// Homebrew can unlink the executable while the app is still running.
+let executableWatch = Bundle.main.executableURL.flatMap { url -> DispatchSourceFileSystemObject? in
+    let fd = open(url.path, O_EVTONLY | O_CLOEXEC)
+    guard fd >= 0 else { return nil }
+    let source = DispatchSource.makeFileSystemObjectSource(
+        fileDescriptor: fd,
+        eventMask: [.delete, .rename, .revoke],
+        queue: .main
+    )
+    source.setEventHandler { app.terminate(nil) }
+    source.setCancelHandler { close(fd) }
+    source.activate()
+    return source
+}
+withExtendedLifetime((terminationSignals, executableWatch)) { app.run() }
