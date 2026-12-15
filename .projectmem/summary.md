@@ -13,6 +13,7 @@ _Last updated: 2026-12-15_
   - Partial attempt: Checked socket peer PID and bundle before transmission, disabled launch substitution, snapshot drag selection and validate entire set. Live smoke passed. Signer authentication and interactive drops remain unverified.
 - [OPEN] #0002 Full panel opened empty misses inactive mini on first add and can remain open when switching to empty mini. (open)
   - Partial attempt: Show inactive mini on first full-panel admission. Order out full before empty guard. Native verification pending.
+- [DONE] #0020 PR #9 focus fix at 7587d4e draws the no-selection outline under the scroll view and row cells. At d20ecc4 an offscreen render of real ManifestRootView changed zero pixels on focusing the populated table with no selection. [Sources/QuickDrop/ManifestView.swift:595] (fixed)
 - [DONE] #0019 PR #9 Appendix B instructions refer to the removed All N mini label. The redesigned transfer surface is the mini panel body. [verification/README.md:50] (fixed)
 - [DONE] #0018 PR #9 manifest loses stable-ID selection when reloadData emits selection change. Remove A after selecting C in A/B/C and C becomes deselected. [Sources/QuickDrop/ManifestView.swift:362] (fixed)
 - [DONE] #0017 PR #9 SVG generator discards unsupported command letters. A relative line can pass validation and silently change generated app geometry. [Tools/generate-assets.swift:18] (fixed)
@@ -22,8 +23,7 @@ _Last updated: 2026-12-15_
 - [DONE] #0012 GitHub refused feature branch push because OAuth App lacks workflow scope for .github/workflows/macos.yml. (fixed)
 - [DONE] #0011 Issue #3 review 15d7ec0. Command substitution strips trailing newlines from readlink targets. A mismatched CLI link passes upgrade and uninstall checks. [install.sh:34] (fixed)
 - [DONE] #0010 Live Yazi PTY first cold admission finished after the 3s shelf assertion (running 1). (fixed)
-- [DONE] #0009 Yazi 26.9.1 selected values lack .spec. Batch add fails at poros.yazi/main.lua:4 in the PTY test. (fixed)
-- ...and 6 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
+- ...and 7 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
 - Use the researched per-user Unix stream socket for the local CLI slice. Keep existing unsandboxed build with a new bundle ID, no FDA requirement and no clipboard input. Receiver access remains unproven.
