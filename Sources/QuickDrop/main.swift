@@ -488,4 +488,13 @@ let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
 app.setActivationPolicy(.accessory)
-app.run()
+
+// Route signals through AppKit so the delegate runs normal shutdown cleanup.
+let terminationSignals = [SIGTERM, SIGINT].map { number in
+    signal(number, SIG_IGN)
+    let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
+    source.setEventHandler { app.terminate(nil) }
+    source.activate()
+    return source
+}
+withExtendedLifetime(terminationSignals) { app.run() }

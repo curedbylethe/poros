@@ -1,8 +1,11 @@
 """Run from the repo root in an isolated graphical account with Poros stopped."""
 import concurrent.futures
 import json
+import os
+import signal
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 
@@ -65,4 +68,23 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as tmp:
     run("clear")
     assert run("list") == []
     assert all(path.read_bytes() == b"fixture" for path in paths[1:])
-print("CLI smoke passed. Quit the empty Poros app from its menu.")
+    # Signal the paired GUI while it still owns a staged snapshot.
+    run("add", "--", paths[0])
+    [item] = run("list", "--json")
+    user_temp = subprocess.check_output(["getconf", "DARWIN_USER_TEMP_DIR"], text=True).strip()
+    snapshot = Path(user_temp, "poros", "spool", "objects", item["id"], item["name"])
+    assert snapshot.read_bytes() == b"updated-fixture"
+    executable = str(Path("build/Poros.app/Contents/MacOS/Poros").resolve())
+    processes = subprocess.check_output(["ps", "-ax", "-o", "pid=", "-o", "comm="], text=True)
+    [pid] = [int(line.split(maxsplit=1)[0]) for line in processes.splitlines()
+             if line.split(maxsplit=1)[1:] == [executable]]
+    os.kill(pid, signal.SIGTERM)
+    for _ in range(100):
+        if subprocess.run(["ps", "-p", str(pid)], capture_output=True).returncode:
+            break
+        time.sleep(0.05)
+    else:
+        raise AssertionError("Poros did not exit after SIGTERM")
+    assert not snapshot.exists() and paths[0].read_bytes() == b"updated-fixture"
+    assert run("status", "--json") == {"state": "stopped", "count": 0}
+print("CLI smoke and SIGTERM shutdown passed.")
