@@ -711,7 +711,7 @@ final class ManifestRootView: NSView, NSTableViewDataSource, NSTableViewDelegate
     func tableView(_ tableView: NSTableView, menuForRows rows: IndexSet) -> NSMenu? {
         let menu = NSMenu()
         let item = NSMenuItem(
-            title: "リストから削除",
+            title: "Remove from list",
             action: #selector(removeMenuItems(_:)),
             keyEquivalent: ""
         )

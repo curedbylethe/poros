@@ -40,28 +40,6 @@ struct PorosTheme {
     }
 }
 
-enum PorosFormat {
-    private static let locale = Locale(identifier: "en_US_POSIX")
-
-    static func count(_ value: Int) -> String {
-        String(format: "%02d", value)
-    }
-
-    static func megabytes(_ bytes: UInt64) -> String {
-        String(format: "%.1f", locale: locale, Double(bytes) / 1_000_000)
-    }
-
-    static func totalMegabytes(_ items: [ClipItem]) -> String {
-        let bytes = items.reduce(UInt64(0)) { $0 &+ $1.size }
-        return megabytes(bytes)
-    }
-
-    static func fileMeta(_ item: ClipItem) -> String {
-        let ext = item.url.pathExtension.uppercased()
-        return "\(ext.isEmpty ? "FILE" : ext) / \(megabytes(item.size)) MB"
-    }
-}
-
 enum PorosText {
     static func draw(
         _ string: String,

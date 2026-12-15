@@ -54,7 +54,8 @@ collection behavior.
 
 ## Automated evidence (2026-12-15, macOS 27.0.1 arm64, ad-hoc signing)
 
-- `swift build` and `swift test`: passed, 25/25 tests.
+- `swift build` and `swift test`: passed, 29/29 tests (including formatting
+  helpers and the malformed Oblique Cut generator guard).
 - `CODESIGN_IDENTITY=- ./build.sh`, `codesign --verify --strict --deep
   build/Poros.app`: passed.
 - `zsh verification/install.zsh`: passed.
@@ -65,12 +66,12 @@ collection behavior.
   the zero-kerning attribute cleanup) passed. Root cause is not independently
   confirmed.
 - `python3 verification/benchmark-spool.py` (same setup as baseline):
-  idle GUI RSS 61,696 KB (~60.3 MiB, baseline 64,256 KB), 20-item RSS
-  62,320 KB (baseline 66,224 KB), cold-start median 237.8 ms (baseline
-  319.5 ms), warm 100 MiB median 14.1 ms (baseline 19.5 ms). A separate run
-  reported idle 60,464 KB and warmer ~13.5 ms with a higher transient
-  20-item RSS sample (73,840 KB); the repeated sample above was stable and
-  lower. Protected-folder clone SHA-256 parity remained true.
+  idle GUI RSS 62,192 KB (~60.7 MiB, baseline 64,256 KB), 20-item RSS
+  62,976 KB (baseline 66,224 KB), cold-start median 249.5 ms (baseline
+  319.5 ms), warm 100 MiB median 11.6 ms (baseline 19.5 ms). A separate
+  earlier run reported idle 60,464 KB and warmer ~13.5 ms with a higher
+  transient 20-item RSS sample (73,840 KB); the final sample above was
+  stable and lower. Protected-folder clone SHA-256 parity remained true.
 
 ## Unresolved / pending manual checks
 

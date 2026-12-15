@@ -153,14 +153,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.button?.setAccessibilityLabel("Poros")
         let menu = NSMenu()
         menu.addItem(NSMenuItem(
-            title: "ミニウィンドウを表示", action: #selector(openMiniPanel), keyEquivalent: ""
+            title: "Show mini window", action: #selector(openMiniPanel), keyEquivalent: ""
         ))
         menu.addItem(NSMenuItem(
-            title: "通常ウィンドウを開く", action: #selector(openFullPanel), keyEquivalent: ""
+            title: "Open manifest", action: #selector(openFullPanel), keyEquivalent: ""
         ))
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(
-            title: "Porosを終了", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"
+            title: "Quit Poros", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"
         ))
         statusItem.menu = menu
 
