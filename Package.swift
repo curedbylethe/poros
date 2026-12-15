@@ -8,6 +8,7 @@ let package = Package(
         .target(name: "PorosCore"),
         .executableTarget(name: "PorosGUI", dependencies: ["PorosCore"], path: "Sources/QuickDrop"),
         .executableTarget(name: "poros", dependencies: ["PorosCore"]),
-        .testTarget(name: "PorosCoreTests", dependencies: ["PorosCore"])
+        .testTarget(name: "PorosCoreTests", dependencies: ["PorosCore"]),
+        .testTarget(name: "PorosGUITests", dependencies: ["PorosGUI", "PorosCore"], path: "Tests/PorosGUITests")
     ]
 )
