@@ -249,6 +249,22 @@ final class ManifestTableView: NSTableView {
     }
 }
 
+private final class ManifestFocusOutlineView: NSView {
+    override var isFlipped: Bool { true }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        nil
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let theme = PorosTheme(view: self)
+        let path = NSBezierPath(rect: bounds.insetBy(dx: 1, dy: 1))
+        path.lineWidth = 2
+        theme.foreground.setStroke()
+        path.stroke()
+    }
+}
+
 final class ManifestRootView: NSView, NSTableViewDataSource, NSTableViewDelegate {
     static let width: CGFloat = 320
     static let border: CGFloat = 2
@@ -264,6 +280,7 @@ final class ManifestRootView: NSView, NSTableViewDataSource, NSTableViewDelegate
     private let collapseButton = IconButton(icon: .minus)
     private let scrollView = NSScrollView()
     private let tableView = ManifestTableView()
+    private let focusOutlineView = ManifestFocusOutlineView()
     private let emptyView = ManifestEmptyView()
     private let clearButton = ClearButton()
     private let dragButton = DragButton()
@@ -309,6 +326,9 @@ final class ManifestRootView: NSView, NSTableViewDataSource, NSTableViewDelegate
         scrollView.autoresizingMask = []
         scrollView.documentView = tableView
         addSubview(scrollView)
+
+        focusOutlineView.isHidden = true
+        addSubview(focusOutlineView, positioned: .above, relativeTo: scrollView)
 
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("manifestFileColumn"))
         column.width = Self.innerWidth
@@ -407,6 +427,7 @@ final class ManifestRootView: NSView, NSTableViewDataSource, NSTableViewDelegate
             height: 20
         )
         scrollView.frame = listRect
+        focusOutlineView.frame = listRect
         emptyView.frame = listRect
         let selectionY = footerRect.minY + 10
         clearButton.frame = NSRect(
@@ -461,6 +482,8 @@ final class ManifestRootView: NSView, NSTableViewDataSource, NSTableViewDelegate
             )
         }
         tableView.needsDisplay = true
+        focusOutlineView.isHidden = !(focused && selectedIDs.isEmpty && !items.isEmpty)
+        focusOutlineView.needsDisplay = true
         needsDisplay = true
     }
 
@@ -591,14 +614,6 @@ final class ManifestRootView: NSView, NSTableViewDataSource, NSTableViewDelegate
         NSRect(x: 0, y: bounds.height - Self.border, width: bounds.width, height: Self.border).fill()
         NSRect(x: 0, y: 0, width: Self.border, height: bounds.height).fill()
         NSRect(x: bounds.width - Self.border, y: 0, width: Self.border, height: bounds.height).fill()
-
-        let tableFocused = (window?.firstResponder === tableView) && tableView.keyboardFocusActive
-        if tableFocused && selectedIDs.isEmpty && !items.isEmpty {
-            let path = NSBezierPath(rect: scrollView.frame.insetBy(dx: 1, dy: 1))
-            path.lineWidth = 2
-            theme.foreground.setStroke()
-            path.stroke()
-        }
     }
 
     private func selectAll() {
