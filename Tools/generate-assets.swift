@@ -15,7 +15,7 @@ struct Polygon {
 
 let svg = try String(contentsOf: svgURL, encoding: .utf8)
 let pathPattern = try NSRegularExpression(pattern: #"<path\b[^>]*\bd="([^"]+)"[^>]*/>"#)
-let numberPattern = try NSRegularExpression(pattern: #"[MLZ]|-?(?:\d+\.?\d*|\.\d+)"#)
+let numberPattern = try NSRegularExpression(pattern: #"[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)"#)
 let fullRange = NSRange(svg.startIndex..<svg.endIndex, in: svg)
 var paths: [[Polygon]] = []
 var svgSubpathCount = 0
