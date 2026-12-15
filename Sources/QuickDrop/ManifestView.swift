@@ -273,6 +273,7 @@ final class ManifestRootView: NSView, NSTableViewDataSource, NSTableViewDelegate
     static let infoHeight: CGFloat = 45
     static let footerHeight: CGFloat = 91
     static let rowHeight: CGFloat = 49
+    private static let maxVisibleRows = 5
     static let emptyHeight: CGFloat = 74
     static let fixedOutsideList = border * 2 + headerHeight + infoHeight + footerHeight
 
@@ -402,7 +403,7 @@ final class ManifestRootView: NSView, NSTableViewDataSource, NSTableViewDelegate
         if items.isEmpty {
             listHeight = min(Self.emptyHeight, maxListHeight)
         } else {
-            listHeight = min(CGFloat(items.count) * Self.rowHeight, maxListHeight)
+            listHeight = min(CGFloat(min(items.count, Self.maxVisibleRows)) * Self.rowHeight, maxListHeight)
         }
         return Self.fixedOutsideList + listHeight
     }

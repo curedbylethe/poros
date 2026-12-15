@@ -74,6 +74,32 @@ final class ManifestFocusRenderTests: XCTestCase {
         return count
     }
 
+    func testManifestStopsGrowingAtFiveRowsAndScrollsToSixth() throws {
+        let shelf = Shelf(layout: try SpoolLayout(directory: root + "/run"))
+        let visibleFrame = NSRect(x: 0, y: 0, width: 1200, height: 900)
+        let rootView = ManifestRootView(frame: .zero)
+        for count in 1...6 {
+            try stageFile("\(count).txt", shelf: shelf)
+            rootView.update(items: shelf.items)
+            let height = rootView.desiredHeight(forVisibleFrame: visibleFrame)
+            XCTAssertEqual(height, ManifestRootView.fixedOutsideList + CGFloat(min(count, 5)) * ManifestRootView.rowHeight)
+        }
+
+        rootView.setFrameSize(NSSize(
+            width: ManifestRootView.width,
+            height: rootView.desiredHeight(forVisibleFrame: visibleFrame)
+        ))
+        rootView.needsLayout = true
+        rootView.layoutSubtreeIfNeeded()
+
+        let tableView = try XCTUnwrap(findTableView(in: rootView))
+        XCTAssertEqual(tableView.numberOfRows, 6)
+        let sixthRow = tableView.rect(ofRow: 5)
+        XCTAssertFalse(tableView.visibleRect.intersects(sixthRow))
+        tableView.scrollRowToVisible(5)
+        XCTAssertTrue(tableView.visibleRect.contains(sixthRow))
+    }
+
     func testNoSelectionFocusOutlineRenders() throws {
         let layout = try SpoolLayout(directory: root + "/run")
         let shelf = Shelf(layout: layout)
