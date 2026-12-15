@@ -21,6 +21,7 @@ reject ./install.sh
 unlink "$app"
 ./install.sh
 [[ $(command -v poros) == "$link" && $(poros status) == 'stopped 0' ]]
+cmp examples/yazi/poros.yazi/main.lua "$app/Contents/Resources/poros.yazi/main.lua"
 reject ./install.sh
 unlink "$link"
 ln -s unrelated "$link"
