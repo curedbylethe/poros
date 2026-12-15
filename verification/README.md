@@ -47,7 +47,7 @@ Automated tests do **not** establish interactive AppKit drag-and-drop receipt in
 
 1. Open [receiver.html](receiver.html) locally in Safari (or another browser).
 2. Stage disposable fixtures from `/private/tmp`, `~/Desktop`, `~/Documents`, and `~/Downloads` using `./build/poros add -- ...`, and record `shasum -a 256` on the sources.
-3. Drag from the mini panel (`All N`), then `poros show` and drag individual/multiple rows from the expanded panel into `receiver.html`, Finder, and a disposable Mail draft (discard without sending). Verify receiver filename, byte count, and SHA-256 match the original source.
+3. Drag from the mini panel body (the count and staged-size surface), then `poros show` and drag individual/multiple rows from the expanded panel into `receiver.html`, Finder, and a disposable Mail draft (discard without sending). Verify receiver filename, byte count, and SHA-256 match the original source.
 4. Test `Esc` drag cancel (confirm zero delivered files) and `receiver.html` 10 s delayed read combined with immediate `poros clear` (confirm read succeeds within the `30 s` grace window and fails after grace expires).
 5. Test Space/full-screen visibility and confirm `poros hide` hides both panels without altering shelf items.
 
