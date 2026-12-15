@@ -9,6 +9,33 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: swift build
+      - name: Probe clone flags
+        run: |
+          cat > /tmp/probe.swift <<'EOF'
+          import Darwin
+          import Foundation
+          print("uname:", ProcessInfo.processInfo.operatingSystemVersionString)
+          var fs = statfs()
+          statfs("/private/tmp", &fs)
+          print("flags:", String(fs.f_flags, radix: 16))
+          let dir = "/private/tmp/poros-probe-\(UUID().uuidString)"
+          try! FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: false)
+          defer { try? FileManager.default.removeItem(atPath: dir) }
+          let src = dir + "/src"
+          try! "hello".write(toFile: src, atomically: true, encoding: .utf8)
+          let fd = open(src, O_RDONLY | O_CLOEXEC | O_NOFOLLOW)
+          for (name, flags) in [("0", 0), ("0x1", 0x1), ("0x3", 0x3), ("0x8", 0x8), ("0x10", 0x10), ("0x18", 0x18), ("0x1b", 0x1b)] {
+            let dstDir = dir + "/d-\(name)"
+            mkdir(dstDir, 0o700)
+            let dstDirFD = open(dstDir, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+            errno = 0
+            let rc = fclonefileat(fd, dstDirFD, "dst", UInt32(flags))
+            print("flags", name, "rc", rc, "errno", errno, String(cString: strerror(errno)))
+            close(dstDirFD)
+          }
+          close(fd)
+          EOF
+          swift /tmp/probe.swift
       - run: swift test
       - run: CODESIGN_IDENTITY=- ./build.sh
       - run: codesign --verify --strict build/Poros.app
