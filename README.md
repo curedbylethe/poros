@@ -60,12 +60,14 @@ Use trusted directories you own. No sudo, configuration edits, login item or aut
 - `poros quit` asks the paired app to quit and waits for it to exit. It succeeds if Poros is already stopped. Quitting deletes staged copies and leaves the original files intact.
 - `poros list` prints a JSON array of staged filenames, or `[]` when stopped. `poros list --json` returns objects with `id`, `name`, `size` and `method` (`"clone"` or `"copy"`) in shelf order, without exposing temporary spool paths or original paths.
 - `poros list --numbered` prints 1-based shelf positions and quoted filenames. Positions can change when the shelf changes.
-- `poros put SELECTION [--to DIR]` copies selected snapshots into the working directory or an existing local directory. Use numbers, inclusive ranges such as `1,3,6...9`, UUIDs from `list --json`, or `--all` on its own. Use UUIDs when the shelf may change between listing and copying.
+- `poros put SELECTION [--to DIR] [--as-dir NAME]` copies selected snapshots into the working directory or an existing local directory. Use numbers, inclusive ranges such as `1,3,6...9`, UUIDs from `list --json`, or `--all` as the entire selection. Use UUIDs when the shelf may change between listing and copying.
 - `poros remove ID` retires one entry using its session UUID. Malformed IDs are usage errors. Unknown IDs fail even when stopped.
 - `poros status` prints `running N` or `stopped 0`. `poros status --json` prints e.g. `{"count":2,"state":"running"}`. Unavailable services produce errors.
 - `poros help`, `--help` and `--version` run locally (`poros 1.0.1`).
 
 Put keeps the shelf intact and prints a JSON array of copied basenames in shelf order. A selection resolves against one shelf snapshot. Put fails before copying if any selection is invalid, a destination file exists, or selected basenames conflict under the destination filesystem's naming rules. If another process creates a destination while Put runs, Put refuses to replace it. If publication fails after some files are published, stderr lists the completed files. Copies preserve quarantine and are created with private permissions.
+
+Use `poros put 1,3 --as-dir "My Export"` to copy into a new subdirectory of the working directory. Add `--to DIR` to choose another parent. `NAME` must be a single directory name. Put publishes the directory after all copies succeed and fails if the name already exists.
 
 Shelf mutations succeed silently. Errors go to stderr. Exit codes are 0 success, 2 usage or UTF-8, 3 missing path or ID, 4 access denied (or 10 s open timeout), 5 service startup, contention or unsafe endpoint, 6 incompatible version, 7 rejected type, volume, quota or invalid object, 8 lost or invalid reply. **After exit 8 inspect `poros list` before retrying.** A mutation may have committed.
 
