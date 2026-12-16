@@ -90,12 +90,18 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as tmp:
     empty.mkdir()
     run("put", "1,20", "--to", empty, code=3)
     run("put", "1,,2", "--to", empty, code=2)
-    run("put", "1", "--to", paths[0], code=3)
+    assert b"Not a directory" in run("put", "1", "--to", paths[0], code=3)
+    assert b"No such file or directory" in run("put", "1", "--to", empty / "missing", code=3)
     run("put", "--all", "--to", empty, code=7)
     run("put", "--all", "--to", empty, "--as-dir", "conflict", code=7)
     run("put", "20", "--as-dir", "missing", "--to", empty, code=3)
-    for options in [(), ("",), (".",), ("..",), ("nested/name",), ("../\u0301name",), ("one", "--as-dir", "two")]:
-        run("put", "1", "--to", empty, "--as-dir", *options, code=2)
+    for name in ["", ".", "..", "nested/name", "../\u0301name", "a" * 256]:
+        assert b"single directory name" in run("put", "1", "--to", empty, "--as-dir", name, code=2)
+    for flag in ["--to", "--as-dir"]:
+        for value in [(), ("--to",), ("--as-dir",), ("--all",)]:
+            assert f"{flag} requires".encode() in run("put", "1", flag, *value, code=2)
+        assert f"{flag} can only be used once".encode() in run("put", "1", flag, "one", flag, "two", code=2)
+    assert b"--to requires" in run("put", "1", "--to", "", code=2)
     assert not list(empty.iterdir())
     assert run("put", "1,3", "--as-dir", "My Export", cwd=destination) == [names[0], names[2]]
     grouped = destination / "My Export"

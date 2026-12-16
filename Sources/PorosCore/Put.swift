@@ -73,6 +73,10 @@ package struct PutError: Error {
     package let message: String
     package let name: String?
     package let completed: [String]
+
+    package static func usage(_ message: String) -> Self {
+        Self(code: .usage, message: message, name: nil, completed: [])
+    }
 }
 
 package enum Put {
@@ -89,28 +93,37 @@ package enum Put {
             case EACCES, EPERM, EROFS: code = .denied
             default: code = .rejected
             }
-            return PutError(code: code, message: message, name: name, completed: completed)
+            let detail = value == EEXIST ? message : "\(message) \(String(cString: strerror(value)))."
+            return PutError(code: code, message: detail, name: name, completed: completed)
         }
 
         let dir = open(directory, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
         guard dir >= 0 else { throw error("Cannot open destination directory.", name: directory) }
         defer { close(dir) }
         var mount = statfs()
-        guard fstatfs(dir, &mount) == 0, mount.f_flags & UInt32(MNT_LOCAL) != 0 else {
+        guard fstatfs(dir, &mount) == 0 else {
+            throw error("Cannot check destination filesystem.", name: directory)
+        }
+        guard mount.f_flags & UInt32(MNT_LOCAL) != 0 else {
             throw error("Put requires a local destination directory.", name: directory, errno: EINVAL)
         }
 
+        func checkAvailable(_ name: String) throws {
+            var info = stat()
+            if fstatat(dir, name, &info, AT_SYMLINK_NOFOLLOW) == 0 {
+                throw error("Destination already exists.", name: name, errno: EEXIST)
+            }
+            guard errno == ENOENT else { throw error("Cannot check destination.", name: name) }
+        }
+
+        if let directoryName { try checkAvailable(directoryName) }
         for (item, source) in files {
             var info = stat()
             guard SpoolLayout.isValidFilename(item.name),
                   fcntl(source, F_GETFL) & O_ACCMODE == O_RDONLY,
                   fstat(source, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
                   info.st_size >= 0, UInt64(info.st_size) == item.size else { throw Failure.rejected }
-            guard directoryName == nil else { continue }
-            if fstatat(dir, item.name, &info, AT_SYMLINK_NOFOLLOW) == 0 {
-                throw error("Destination already exists.", name: item.name, errno: EEXIST)
-            }
-            guard errno == ENOENT else { throw error("Cannot check destination.", name: item.name) }
+            if directoryName == nil { try checkAvailable(item.name) }
         }
 
         let temporary = ".poros-put-" + UUID().uuidString

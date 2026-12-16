@@ -162,7 +162,8 @@ final class SpoolTests: XCTestCase {
     }
 
     func testIPCInjectionAndSpoolBoundaryEscapes() throws {
-        for badName in ["../secret", "a/b", ".", "..", "", "bad\0name", String(repeating: "a", count: 256)] {
+        for badName in ["../secret", "a/b", "../\u{0301}name", ".", "..", "", "bad\0name",
+                        String(repeating: "a", count: 256)] {
             let ref = StagedRef(objectId: UUID(), filename: badName, size: 1, method: .clone)
             XCTAssertThrowsError(try Request(op: .add, batchId: UUID(), objects: [ref])) {
                 XCTAssertEqual($0 as? Failure, .rejected)

@@ -102,20 +102,38 @@ final class PorosTests: XCTestCase {
             XCTAssertEqual(try Put.copy(opened, to: destination), names)
             for fd in received { XCTAssertEqual(lseek(fd, 0, SEEK_SET), 0) }
             XCTAssertEqual(try Put.copy(opened, to: destination, asDirectory: "Group"), names)
+            let first = try XCTUnwrap(opened.first)
+            XCTAssertThrowsError(try Put.copy([first, first], to: destination, asDirectory: "Group")) {
+                XCTAssertEqual(($0 as? PutError)?.message, "Destination already exists.")
+                XCTAssertEqual(($0 as? PutError)?.completed, [])
+            }
+            XCTAssertThrowsError(try Put.copy([first, first], to: destination, asDirectory: "Conflict")) {
+                XCTAssertEqual(($0 as? PutError)?.message, "Selected files have conflicting names.")
+            }
         }) { XCTFail("Put must not launch the GUI") }
         XCTAssertTrue(received.allSatisfy { fcntl($0, F_GETFD) == -1 && errno == EBADF })
-        var copiedQuarantine = [UInt8](repeating: 0, count: quarantine.count)
-        XCTAssertEqual(getxattr(destination + "/" + names[0], SpoolPolicy.quarantineXattr,
-                                &copiedQuarantine, copiedQuarantine.count, 0, 0), quarantine.count)
-        XCTAssertEqual(copiedQuarantine, quarantine)
-        for name in names {
-            let path = destination + "/" + name
-            XCTAssertEqual(try String(contentsOfFile: path, encoding: .utf8), name)
-            XCTAssertEqual(try String(contentsOfFile: destination + "/Group/" + name, encoding: .utf8), name)
+        func checkPrivate(_ path: String, mode: mode_t) {
+            var info = stat()
+            XCTAssertEqual(lstat(path, &info), 0)
+            XCTAssertEqual(info.st_mode & 0o777, mode)
             if let acl = acl_get_file(path, ACL_TYPE_EXTENDED) {
                 defer { acl_free(UnsafeMutableRawPointer(acl)) }
                 var entry: acl_entry_t?
                 XCTAssertNotEqual(acl_get_entry(acl, ACL_FIRST_ENTRY.rawValue, &entry), 0)
+            }
+        }
+        let group = destination + "/Group"
+        XCTAssertEqual(Set(try files.contentsOfDirectory(atPath: destination)), Set(names + ["Group"]))
+        checkPrivate(group, mode: 0o700)
+        for directory in [destination, group] {
+            var copiedQuarantine = [UInt8](repeating: 0, count: quarantine.count)
+            XCTAssertEqual(getxattr(directory + "/" + names[0], SpoolPolicy.quarantineXattr,
+                                    &copiedQuarantine, copiedQuarantine.count, 0, 0), quarantine.count)
+            XCTAssertEqual(copiedQuarantine, quarantine)
+            for name in names {
+                let path = directory + "/" + name
+                XCTAssertEqual(try String(contentsOfFile: path, encoding: .utf8), name)
+                checkPrivate(path, mode: 0o600)
             }
         }
     }
