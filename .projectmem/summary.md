@@ -14,6 +14,7 @@ _Last updated: 2026-12-16_
   - Partial attempt: Checked socket peer PID and bundle before transmission, disabled launch substitution, snapshot drag selection and validate entire set. Live smoke passed. Signer authentication and interactive drops remain unverified.
 - [OPEN] #0002 Full panel opened empty misses inactive mini on first add and can remain open when switching to empty mini. (open)
   - Partial attempt: Show inactive mini on first full-panel admission. Order out full before empty guard. Native verification pending.
+- [DONE] #0033 PR #17 review found grouped Put checks destination collisions after copying, gives opaque CLI errors, and omits --as-dir shell completions. [Sources/PorosCore/Put.swift:109] (fixed)
 - [DONE] #0032 Filename validation uses Swift Character matching for slashes, so a slash joined to a combining mark can evade the path separator check. [Sources/PorosCore/Spool.swift:86] (fixed)
 - [DONE] #0031 Yazi PTY Put error check expected a long contiguous string, but native notifications draw and resize across terminal frames. [verification/yazi.py:182] (fixed)
 - [DONE] #0030 Put's 0700 staging directory and 0600 copies inherit ACLs from destination, so another principal can retain read access despite private mode bits. [Sources/PorosCore/Put.swift:114] (fixed)
@@ -23,8 +24,7 @@ _Last updated: 2026-12-16_
 - [DONE] #0025 The published Poros formula still prints prototype and pending FDA-off drag verification caveats after the maintainer completed manual verification. [Formula/poros.rb:20] (fixed)
 - [DONE] #0024 Poros build.sh invokes SwiftPM’s manifest sandbox inside Homebrew’s build sandbox. The nested sandbox fails with sandbox_apply: Operation not permitted. [build.sh:6] (fixed)
 - [DONE] #0023 Homebrew source formula validation needs an isolated prefix and API cache to avoid writing to the installed Homebrew repository. (fixed)
-- [DONE] #0022 CI macOS jobs never acquire macos-latest arm64 runner and cancel after 15 minutes [.github/workflows/macos.yml:7] (fixed)
-- ...and 18 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
+- ...and 19 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
 - Use the researched per-user Unix stream socket for the local CLI slice. Keep existing unsandboxed build with a new bundle ID, no FDA requirement and no clipboard input. Receiver access remains unproven.
