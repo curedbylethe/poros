@@ -77,8 +77,10 @@ package struct PutError: Error {
 
 package enum Put {
     package static func copy(
-        _ files: [(item: ListedItem, fd: Int32)], to directory: String
+        _ files: [(item: ListedItem, fd: Int32)], to directory: String, asDirectory directoryName: String? = nil
     ) throws -> [String] {
+        if let directoryName, !SpoolLayout.isValidFilename(directoryName) { throw Failure.usage }
+
         var completed: [String] = []
         func error(_ message: String, name: String? = nil, errno value: Int32 = errno) -> PutError {
             let code: Failure
@@ -104,6 +106,7 @@ package enum Put {
                   fcntl(source, F_GETFL) & O_ACCMODE == O_RDONLY,
                   fstat(source, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
                   info.st_size >= 0, UInt64(info.st_size) == item.size else { throw Failure.rejected }
+            guard directoryName == nil else { continue }
             if fstatat(dir, item.name, &info, AT_SYMLINK_NOFOLLOW) == 0 {
                 throw error("Destination already exists.", name: item.name, errno: EEXIST)
             }
@@ -114,7 +117,10 @@ package enum Put {
         guard mkdirat(dir, temporary, 0o700) == 0 else {
             throw error("Cannot prepare files in destination directory.", name: directory)
         }
-        defer { _ = unlinkat(dir, temporary, AT_REMOVEDIR) }
+        var publishedDirectory = false
+        defer {
+            if !publishedDirectory { _ = unlinkat(dir, temporary, AT_REMOVEDIR) }
+        }
         let staging = openat(dir, temporary, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard staging >= 0 else { throw error("Cannot open temporary directory.", name: directory) }
         defer { close(staging) }
@@ -133,7 +139,7 @@ package enum Put {
         defer {
             for (file, fd) in zip(files, reserved) {
                 close(fd)
-                _ = unlinkat(staging, file.item.name, 0)
+                if !publishedDirectory { _ = unlinkat(staging, file.item.name, 0) }
             }
         }
         for (item, _) in files {
@@ -148,6 +154,15 @@ package enum Put {
 
         for ((item, source), destination) in zip(files, reserved) {
             try copySnapshot(source, to: destination, size: item.size) { error($0, name: item.name) }
+        }
+        if let directoryName {
+            guard renameatx_np(dir, temporary, dir, directoryName, UInt32(RENAME_EXCL)) == 0 else {
+                let reason = errno
+                let message = reason == EEXIST ? "Destination already exists." : "Cannot publish destination directory."
+                throw error(message, name: directoryName, errno: reason)
+            }
+            publishedDirectory = true
+            return files.map { $0.item.name }
         }
         for (item, _) in files {
             guard renameatx_np(staging, item.name, dir, item.name, UInt32(RENAME_EXCL)) == 0 else {

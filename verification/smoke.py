@@ -92,7 +92,24 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as tmp:
     run("put", "1,,2", "--to", empty, code=2)
     run("put", "1", "--to", paths[0], code=3)
     run("put", "--all", "--to", empty, code=7)
+    run("put", "--all", "--to", empty, "--as-dir", "conflict", code=7)
+    run("put", "20", "--as-dir", "missing", "--to", empty, code=3)
+    for options in [(), ("",), (".",), ("..",), ("nested/name",), ("../\u0301name",), ("one", "--as-dir", "two")]:
+        run("put", "1", "--to", empty, "--as-dir", *options, code=2)
     assert not list(empty.iterdir())
+    assert run("put", "1,3", "--as-dir", "My Export", cwd=destination) == [names[0], names[2]]
+    grouped = destination / "My Export"
+    assert {path.name: path.read_bytes() for path in grouped.iterdir()} == {
+        names[0]: b"fixture", names[2]: b"fixture",
+    }
+    run("put", "2", "--as-dir", grouped.name, "--to", destination, code=7)
+    assert {path.name for path in grouped.iterdir()} == {names[0], names[2]}
+    sentinel = destination / "folder link"
+    sentinel.symlink_to(destination / "missing")
+    run("put", "1", "--to", destination, "--as-dir", sentinel.name, code=7)
+    assert sentinel.is_symlink()
+    sentinel.unlink()
+    assert not list(destination.glob(".poros-put-*"))
     run("show")
     run("hide")
     denied = Path(tmp, "denied\n\x1b")
@@ -118,9 +135,9 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as tmp:
     for path in twenty:
         path.write_text(path.name)
     run("add", *twenty)
-    assert run("put", "--all", "--to", empty) == [path.name for path in twenty]
+    assert run("put", "--all", "--to", empty, "--as-dir", "all") == [path.name for path in twenty]
     assert len(run("list")) == 20
-    assert all((empty / path.name).read_text() == path.name for path in twenty)
+    assert all((empty / "all" / path.name).read_text() == path.name for path in twenty)
     run("clear")
     assert all(path.read_bytes() == b"fixture" for path in paths[1:])
     # Signal the paired GUI while it still owns a staged snapshot.

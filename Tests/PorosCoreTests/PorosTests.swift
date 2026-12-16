@@ -100,6 +100,8 @@ final class PorosTests: XCTestCase {
             }
             XCTAssertFalse(self.files.fileExists(atPath: endpoint.layout.objectsDir + "/" + ids[0].uuidString))
             XCTAssertEqual(try Put.copy(opened, to: destination), names)
+            for fd in received { XCTAssertEqual(lseek(fd, 0, SEEK_SET), 0) }
+            XCTAssertEqual(try Put.copy(opened, to: destination, asDirectory: "Group"), names)
         }) { XCTFail("Put must not launch the GUI") }
         XCTAssertTrue(received.allSatisfy { fcntl($0, F_GETFD) == -1 && errno == EBADF })
         var copiedQuarantine = [UInt8](repeating: 0, count: quarantine.count)
@@ -109,6 +111,7 @@ final class PorosTests: XCTestCase {
         for name in names {
             let path = destination + "/" + name
             XCTAssertEqual(try String(contentsOfFile: path, encoding: .utf8), name)
+            XCTAssertEqual(try String(contentsOfFile: destination + "/Group/" + name, encoding: .utf8), name)
             if let acl = acl_get_file(path, ACL_TYPE_EXTENDED) {
                 defer { acl_free(UnsafeMutableRawPointer(acl)) }
                 var entry: acl_entry_t?
