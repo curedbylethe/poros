@@ -8,7 +8,7 @@ poros list [--json | --numbered]
 poros put (SELECTION | --all) [--to DIR] [--as-dir NAME]
     Use numbers, inclusive ranges (1,3,6...9), or shelf UUIDs.
     Copy into DIR or the working directory without replacing existing files.
-  Use --as-dir NAME to copy into a new subdirectory.
+    Use --as-dir NAME to copy into a new subdirectory. NAME must be a single directory name.
 poros status [--json]   Service state and item count
 poros help | --help | --version
 """
@@ -103,16 +103,20 @@ func putArguments(_ arguments: ArraySlice<String>, cwd: String) throws -> (PutSe
     var directoryName: String?
     var remaining = arguments
     while let next = remaining.popFirst() {
-        if next == "--to" {
-            guard directory == nil, let value = remaining.popFirst(), !value.isEmpty else { throw Failure.usage }
-            directory = value
-        } else if next == "--as-dir" {
-            guard directoryName == nil, let value = remaining.popFirst(),
-                  SpoolLayout.isValidFilename(value) else { throw Failure.usage }
-            directoryName = value
-        } else {
+        guard next == "--to" || next == "--as-dir" else {
             selectors.append(next)
+            continue
         }
+        let isParent = next == "--to"
+        guard (isParent ? directory : directoryName) == nil else {
+            throw PutError.usage("\(next) can only be used once.")
+        }
+        let operand = isParent ? "directory path" : "single directory name"
+        guard let value = remaining.popFirst(), !["--to", "--as-dir", "--all"].contains(value),
+              isParent ? !value.isEmpty : SpoolLayout.isValidFilename(value) else {
+            throw PutError.usage("\(next) requires a \(operand).")
+        }
+        if isParent { directory = value } else { directoryName = value }
     }
     return (try PutSelection(selectors), directory ?? cwd, directoryName)
 }
