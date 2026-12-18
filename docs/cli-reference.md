@@ -23,7 +23,7 @@ This reference covers every `poros` command, selector syntax, snapshot staging p
 | `poros integration install yazi` | No | Installs bundled plugin locally | Status and TOML snippet |
 | `poros integration doctor yazi` | No | Checks Yazi setup locally | `OK` / `CHECK` report lines |
 | `poros help` / `--help` | No | Runs locally | Usage text |
-| `poros --version` | No | Runs locally | `poros 1.0.1` |
+| `poros --version` | No | Runs locally | `poros 1.0.2` |
 
 ## Stage files with `poros add`
 
