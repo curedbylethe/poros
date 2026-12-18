@@ -24,28 +24,35 @@ For source builds, custom directories, upgrades, moving `Poros.app`, or uninstal
 
 ## Try your first transfer
 
-1. Create a disposable test file and stage it:
+1. Make sure the shelf has room for one more item, then stage a disposable test file.
 
    ```sh
    d=$(mktemp -d /private/tmp/poros.XXXXXXXX) || exit 1
-   printf 'hello poros\n' > "$d/one file.txt"
-   poros add -- "$d/one file.txt"
-   poros list
+   sample="sample ${d##*/}.txt"
+   printf 'hello poros\n' > "$d/$sample"
+   poros add -- "$d/$sample"
+   printf '%s\n' "$sample"
+   poros list --json
    ```
 
    `poros add` launches Poros in the background and opens the floating mini panel in the bottom-left corner without stealing terminal focus.
-2. Transfer files using either the floating shelf or the CLI:
-   - **Drag from the mini panel:** Drag the mini panel body to transfer **all** staged entries, or click it (or run `poros show`) to open **Transfer manifest**, select rows, and drag.
+   Find the printed sample filename in the JSON output. Set `id` to its `id` value.
+
+   ```sh
+   id='PASTE-SAMPLE-UUID-HERE'
+   ```
+
+2. Transfer the sample using the floating shelf or the CLI.
+   - **Drag from the mini panel:** Click the mini panel or run `poros show` to open **Transfer manifest**. Select the sample row and drag it.
    - **Copy from the CLI:**
      ```sh
      mkdir "$d/export"
-     poros put 1 --to "$d/export"
+     poros put "$id" --to "$d/export"
      ```
-3. Clean up the test shelf and temporary folder:
+3. Remove the sample snapshot and its temporary folder.
 
    ```sh
-   poros clear
-   poros quit
+   poros remove "$id"
    rm -rf "$d"
    ```
 

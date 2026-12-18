@@ -24,28 +24,35 @@ Homebrew 7 では、先に `brew trust --formula curedbylethe/tap/poros` の実�
 
 ## 最初の転送を試す
 
-1. 一時ファイルを作成してステージングします。
+1. シェルフに1件分の空きがあることを確認し、一時ファイルを作成してステージングします。
 
    ```sh
    d=$(mktemp -d /private/tmp/poros.XXXXXXXX) || exit 1
-   printf 'hello poros\n' > "$d/one file.txt"
-   poros add -- "$d/one file.txt"
-   poros list
+   sample="sample ${d##*/}.txt"
+   printf 'hello poros\n' > "$d/$sample"
+   poros add -- "$d/$sample"
+   printf '%s\n' "$sample"
+   poros list --json
    ```
 
    `poros add` はフォーカスを奪わずにアプリを起動し、左下にミニパネルを表示します。
-2. パネルからのドラッグまたは CLI でファイルを取り出します。
-   - **ミニパネルからドラッグ:** ミニパネル本体をドラッグすると全件をコピー転送します。クリックまたは `poros show` で **Transfer manifest** を開き、行を選択してドラッグできます。
+   表示されたサンプルのファイル名を JSON 出力で探し、その `id` の値を設定します。
+
+   ```sh
+   id='PASTE-SAMPLE-UUID-HERE'
+   ```
+
+2. パネルからのドラッグまたは CLI でサンプルを取り出します。
+   - **ミニパネルからドラッグ:** ミニパネルをクリックするか `poros show` を実行して **Transfer manifest** を開きます。サンプルの行を選択してドラッグします。
    - **CLI でコピー:**
      ```sh
      mkdir "$d/export"
-     poros put 1 --to "$d/export"
+     poros put "$id" --to "$d/export"
      ```
-3. テスト用シェルフと一時ディレクトリを片付けます。
+3. サンプルのスナップショットと一時ディレクトリを削除します。
 
    ```sh
-   poros clear
-   poros quit
+   poros remove "$id"
    rm -rf "$d"
    ```
 
