@@ -9,6 +9,7 @@ poros put SELECTION [--to DIR] | poros put --all [--to DIR]
     Use numbers, inclusive ranges (1,3,6...9), or shelf UUIDs.
     Copy into DIR or the working directory without replacing existing files.
 poros status [--json]   Service state and item count
+poros integration install yazi | poros integration doctor yazi
 poros help | --help | --version
 """
 
@@ -118,14 +119,25 @@ let cwd = FileManager.default.currentDirectoryPath
 do {
     let args = try (1..<Int(CommandLine.argc)).map { index -> String in
         guard let arg = String(validatingUTF8: CommandLine.unsafeArgv[index]!) else { throw Failure.usage }
-        if index == 1, arg == "quit" || PorosCore.Operation(rawValue: arg) != nil { operation = arg }
+        if index == 1, arg == "quit" || arg == "integration" || PorosCore.Operation(rawValue: arg) != nil { operation = arg }
         return arg
     }
     switch args {
     case ["help"], ["--help"]: print(usage)
     case ["--version"]: print("poros 1.0.1")
     case ["quit"]: try quit(pairedApp())
+    case ["integration", "install", "yazi"], ["integration", "doctor", "yazi"]:
+        do {
+            let integration = try YaziIntegration(app: pairedApp())
+            let success = try args[1] == "install" ? integration.install() : integration.doctor()
+            if !success { exit(Failure.rejected.rawValue) }
+        } catch {
+            let message = (error as? ServiceError)?.rawValue ?? error.localizedDescription
+            fputs("poros: integration: \(message)\n", stderr)
+            exit(Failure.unavailable.rawValue)
+        }
     default:
+        if args.first == "integration" { throw Failure.usage }
         if args.first == "add" {
             if args == ["add", "--stdin0"] {
                 rawPaths = try readPaths()

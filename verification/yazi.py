@@ -42,8 +42,66 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as tmp:
     if mode == ["--denied"]:
         Path(paths[-1]).chmod(0)
     config = root / "config"
-    shutil.copytree(build / "Poros.app/Contents/Resources/poros.yazi", config / "plugins/poros.yazi")
-    shutil.copy(example / "keymap-snippet.toml", config / "keymap.toml")
+    config.mkdir()
+    keymap = config / "keymap.toml"
+    original = b"# existing user configuration\n"
+    keymap.write_bytes(original)
+    env = dict(os.environ, YAZI_CONFIG_HOME=str(config), PATH=str(build) + ":" + os.environ["PATH"])
+    install = [build / "poros", "integration", "install", "yazi"]
+    doctor = [build / "poros", "integration", "doctor", "yazi"]
+    snippet = subprocess.check_output(install, env=env)
+    assert b'run = "plugin poros add"' in snippet and b'run = "plugin poros put"' in snippet
+    assert keymap.read_bytes() == original
+    plugin = config / "plugins/poros.yazi/main.lua"
+    bundled = build / "Poros.app/Contents/Resources/poros.yazi/main.lua"
+    assert plugin.read_bytes() == bundled.read_bytes()
+    assert b"already installed" in subprocess.check_output(install, env=env)
+    plugin.write_text("-- custom plugin")
+    conflict = subprocess.run(install, env=env, capture_output=True)
+    assert conflict.returncode == 7 and plugin.read_text() == "-- custom plugin"
+    shutil.copyfile(bundled, plugin)
+
+    keymap.write_text("""[mgr]
+prepend_keymap = [
+    { on = [';', 'p'], run = "plugin poros put" },
+    { on = [";", "y"], run = ["plugin poros add"] },
+    { on = ";", run = "noop", for = "linux" },
+]
+""")
+    clean = subprocess.run(doctor, env=env, capture_output=True, text=True)
+    assert clean.returncode == 0, clean.stdout + clean.stderr
+    with keymap.open("a") as stream:
+        stream.write('[[mgr.append_keymap]]\non = ";"\nrun = "noop"\n')
+    conflict = subprocess.run(doctor, env=env, capture_output=True, text=True)
+    assert conflict.returncode == 7 and "key conflict" in conflict.stdout, conflict.stdout
+
+    keymap.write_text("""[mgr]
+append_keymap = [
+    { on = "y", run = "plugin poros add" },
+    { on = "p", run = "plugin poros put" },
+]
+""")
+    shadowed = subprocess.run(doctor, env=env, capture_output=True, text=True)
+    assert shadowed.returncode == 7 and "defaults can shadow" in shadowed.stdout, shadowed.stdout
+    home_env = dict(env, HOME=str(root))
+    home_env.pop("YAZI_CONFIG_HOME", None)
+    home_env.pop("XDG_CONFIG_HOME", None)
+    subprocess.check_output(install, env=home_env)
+    assert (root / ".config/yazi/plugins/poros.yazi/main.lua").read_bytes() == bundled.read_bytes()
+
+    shutil.copy(example / "keymap-snippet.toml", keymap)
+    clean = subprocess.run(doctor, env=env, capture_output=True, text=True)
+    assert clean.returncode == 0, clean.stdout + clean.stderr
+    bad_env = dict(env, PATH=str(root))
+    missing = subprocess.run(doctor, env=bad_env, capture_output=True, text=True)
+    assert missing.returncode == 7 and "poros is missing" in missing.stdout and "yazi is missing" in missing.stdout
+    for name in ("poros", "yazi"):
+        stub = root / name
+        stub.write_text("#!/bin/sh\nprintf 'Yazi 26.1.1\\n'\n")
+        stub.chmod(0o755)
+    incompatible = subprocess.run(doctor, env=bad_env, capture_output=True, text=True)
+    assert incompatible.returncode == 7 and "shadows" in incompatible.stdout and "26.1.1" in incompatible.stdout
+    (root / "yazi").unlink()
     log = root / "calls"
     log.touch()
     cli = root / "poros"

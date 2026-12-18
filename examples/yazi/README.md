@@ -6,21 +6,29 @@ you use to launch Yazi:
 
 ```sh
 export PATH="${POROS_BIN_DIR:-$HOME/.local/bin}:$PATH"
-app="${POROS_APP_DIR:-$HOME/Applications}/Poros.app"
-config="${YAZI_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/yazi}"
-mkdir -p "$config/plugins"
-cp -Ri "$app/Contents/Resources/poros.yazi" "$config/plugins/"
-command -v poros
-poros help
+poros integration install yazi
 ```
 
-Confirm that `poros help` lists `poros put`. Merge the two Yank and Put entries
-from [keymap-snippet.toml](keymap-snippet.toml) into `$config/keymap.toml`.
-Show, Hide, and Clear are optional. Remove the old Poros `; p` Add entry.
-If another binding uses `; p` or `; y`, move it or change the Poros sequence in
-the snippet before merging. Yazi's ordinary `y` and `p` stay available.
-Launch Yazi again from the same shell. Keep the bin directory on PATH for future
-sessions. The Poros installer leaves your Yazi configuration alone.
+Merge the printed Yank and Put entries into `keymap.toml` at the path shown.
+Show, Hide, and Clear are optional. If you already use an inline
+`prepend_keymap` array, add the entries to that array. Remove any old Poros
+`; p` Add entry. Choose different keys if another binding uses `; p` or `; y`.
+Yazi's ordinary `y` and `p` stay available.
+
+```sh
+poros integration doctor yazi
+```
+
+Doctor checks the installed adapter against the bundled copy, resolves executables
+using the current PATH, and reports Yazi 26.9.1 as the tested version. It scans
+common manager keymap layouts for missing bindings and overlapping key
+sequences. It does not validate all TOML or inspect a running Yazi session.
+Both commands use `YAZI_CONFIG_HOME`, then `XDG_CONFIG_HOME/yazi`, then
+`~/.config/yazi`. Existing keymap files are preserved. An existing plugin that
+differs from the bundle must be moved aside manually before reinstalling.
+Exit 7 indicates a plugin conflict on install or a doctor check that needs attention.
+
+Launch Yazi from the same shell and keep the Poros bin directory on PATH.
 
 - `; y` yanks selected files in the active tab into Poros. With no selection it yanks the hovered file.
 - `; p` copies from the shelf into the active tab's directory. A single item copies immediately.
