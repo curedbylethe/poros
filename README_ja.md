@@ -1,20 +1,15 @@
 # Poros
 
-[English](README.md)
+[English](README.md) · [MIT](LICENSE) · [検証記録](verification/README.md)
 
-ターミナルからローカルファイルをコピー専用の時点スナップショット（`NSDragOperation.copy`）として登録し、macOS のフローティングパネルから Mail やブラウザへドラッグできます。旧 ClipScylf のクリップボード監視は廃止しました。
+ターミナルからローカルファイルをコピー専用の時点スナップショット（`NSDragOperation.copy`）として登録し、macOS のフローティングパネルから他アプリへドラッグしたり、`poros put` でディレクトリへコピーしたりできます。一般クリップボードの監視や変更は行いません。
 
-信頼できるアカウントで通常のローカルファイルに使用してください。同じユーザーで動く他のプロセスは一覧の取得・コピー・変更ができます。フルディスクアクセスは付与しないでください。ドラッグ操作の確認結果は [検証記録](verification/README.md) を参照してください。
+信頼できる単一ユーザーアカウントで通常のローカルファイルに使用してください。同じユーザーで動く他のプロセスはシェルフの取得・コピー・変更ができます。フルディスクアクセスはオフのまま使用してください。ドラッグ受領の確認状況は[検証記録](verification/README.md)を参照してください。
 
-## スナップショット動作
+## 必要環境
 
-`poros add` は元のパスを GUI へ渡さず、CLI が `DARWIN_USER_TEMP_DIR` 配下（`poros/spool/`）に APFS `fclonefileat` クローン（別ボリュームや非 APFS では最大 `128 MiB` の記述子コピー）でスナップショットを作成します。
-
-- **コピー専用:** ドロップ先に渡されるのはセッション内のスナップショットであり、元のファイルは変更されません。
-- **元ファイルからの独立:** 登録後に元ファイルを編集・移動・削除してもスナップショットは変化しません。同じパスを再登録すると新しい UUID で別スナップショットを作成します。
-- **通常ローカルファイルのみ:** シンボリックリンクはオープン時にリンク先を解決します（`MNT_LOCAL` 必須）。ディレクトリ、特殊ファイル、リモートボリュームは拒否されます（終了コード 7）。ディレクトリ対応は今後の課題です。
-- **保持期間と容量上限:** 削除・クリア・20件超過による退避時もドラッグ中はファイルを保持し、操作終了または削除から `30 秒` の猶予後に物理削除します。合計論理容量（`active + retired`）の上限は `1 GiB` です。アプリ終了時はすべて即座に破棄・削除されます。
-- **メタデータ方針:** `com.apple.quarantine` は保持し、`com.apple.ResourceFork`、カスタム拡張属性、ACL、変更不可/追記フラグは除去して権限 `0o400` で配置します。
+- macOS 13 以降（グラフィカルセッション）
+- Swift 5.9 以降（Xcode または Command Line Tools）
 
 ## Homebrew でインストール
 
@@ -23,48 +18,59 @@ brew tap curedbylethe/tap
 brew install curedbylethe/tap/poros
 ```
 
-Homebrew 7 では、先に `brew trust --formula curedbylethe/tap/poros` の実行を求められることがあります。Swift 5.9 以降が必要です。お使いの Mac で Poros をコンパイルし、アドホック署名します。Homebrew が実行中の Poros の実行ファイルを削除すると、Poros は自動終了します。更新後も旧バージョンがディスクに残る場合は、そのメニューから終了してください。終了すると一覧とスナップショットは消えます。
+Homebrew 7 では、先に `brew trust --formula curedbylethe/tap/poros` の実行を求められることがあります。Formula はお使いの Mac の Swift ツールチェーンでコンパイルし、アドホック署名します。Homebrew が実行中のバイナリを削除すると Poros は自動終了し、シェルフを破棄します。更新後に旧バージョンがディスクに残る場合は、その `poros quit` を実行するかメニューバーの **Quit Poros** から終了してください。
 
-## ビルドと使い方
+ソースビルド・保存先変更・更新・移動・削除は[インストールとライフサイクル（英語）](docs/installation.md)を参照してください。
 
-macOS 13 以降、Swift 5.9 以降と macOS SDK が必要です。リポジトリのルートで実行します。
+## 最初の転送を試す
 
-```sh
-swift test
-./build.sh
-./install.sh
-export PATH="$HOME/.local/bin:$PATH"
-d=$(mktemp -d /private/tmp/poros.XXXXXXXX) || exit 1
-touch "$d/test file"
-poros add -- "$d/test file"
-poros list
-poros clear
-```
+1. シェルフに1件分の空きがあることを確認し、一時ファイルを作成してステージングします。
 
-既存の Poros を終了してからビルドしてください。終了すると一覧とスナップショットは消えます。`~/Applications/Poros.app` の中に Poros と poros-cli があり、`~/.local/bin/poros` は後者へのリンクです。保存先は環境変数 POROS_APP_DIR と POROS_BIN_DIR で指定できます。更新時は終了後に再ビルドして `./install.sh upgrade`、削除時は終了後に `./install.sh uninstall` を同じ設定で実行します。シェルや Yazi の設定は変更しません。
+   ```sh
+   d=$(mktemp -d /private/tmp/poros.XXXXXXXX) || exit 1
+   sample="sample ${d##*/}.txt"
+   printf 'hello poros\n' > "$d/$sample"
+   poros add -- "$d/$sample"
+   printf '%s\n' "$sample"
+   poros list --json
+   ```
 
-[Yazi の設定](examples/yazi/README.md)では選択項目、未選択ならカーソル位置の項目を登録します。Finder のクリップボードにはコピーしません。[シェル補完と Helix](README.md#terminal-workflows)も参照してください。
+   `poros add` はフォーカスを奪わずにアプリを起動し、左下にミニパネルを表示します。
+   表示されたサンプルのファイル名を JSON 出力で探し、その `id` の値を設定します。
 
-最初の add でアプリが起動し、左下にミニパネルが表示されます。クリックすると一覧を開けます。複数行を選択してまとめてドラッグできます。
+   ```sh
+   id='PASTE-SAMPLE-UUID-HERE'
+   ```
 
-相対パスはコマンドを実行したディレクトリを基準に解決します。空白を含むパスは引用符で囲み、ハイフンで始まる名前の前には -- を指定してください。
+2. パネルからのドラッグまたは CLI でサンプルを取り出します。
+   - **ミニパネルからドラッグ:** ミニパネルをクリックするか `poros show` を実行して **Transfer manifest** を開きます。サンプルの行を選択してドラッグします。
+   - **CLI でコピー:**
+     ```sh
+     mkdir "$d/export"
+     poros put "$id" --to "$d/export"
+     ```
+3. サンプルのスナップショットと一時ディレクトリを削除します。
 
-最大20件を保持し、古い項目から一覧を外します。1回で20件を超える異なるパスを指定した場合や、読み取れない項目がある場合は全件を拒否します。`poros list` はファイル名の JSON 配列を出力し、`poros list --json` は `id`、`name`、`size`、`method` を返します（一時スプールパスや元パスは出力しません）。`clear` とアプリの終了は元ファイルには触れません。
+   ```sh
+   poros remove "$id"
+   rm -rf "$d"
+   ```
 
-## 権限と制限
+`poros add` 後に元ファイルを編集・移動・削除しても、ステージ済みのスナップショットは変わりません。`clear` や `quit` は元ファイルには一切触れません。
 
-GUI は App Sandbox および保護フォルダ権限やフルディスクアクセスを使用しません。CLI が開いたファイル記述子からスナップショットを作成するため、ターミナルが読み取れるデスクトップ等のファイルも GUI 側の追加権限なしでステージングできます。ただし同じユーザーで動く他のプロセスは Unix ソケット経由で一覧を取得・コピー・変更できます（`0700`/`0600` は他アカウントのみを分離します）。
+## スナップショット動作と主なコマンド
 
-[Yazi の設定例、終了コード、設計と手動検証手順](README.md)および [検証ドキュメント](verification/README.md)も参照してください。
+`poros add` は元のパスを GUI へ渡さず、CLI が `DARWIN_USER_TEMP_DIR` 配下（`poros/spool/`）に APFS `fclonefileat` クローン（別ボリュームや非 APFS ローカルマウントでは最大 `128 MiB` の記述子コピー）を作成します。
 
-## ローカル検証用のコマンド
+- **通常ローカルファイルのみ:** シンボリックリンクはオープン時にリンク先を解決します（`MNT_LOCAL` 必須）。ディレクトリ・特殊ファイル・リモートボリュームは全件拒否されます（終了コード 7）。
+- **保持期間と容量上限:** 最大20件・合計論理容量 `1 GiB`（`active + retired`）まで保持します。削除・クリア・退避した項目はドラッグ終了および削除から `30 秒` の猶予後に物理削除されます。通常終了時は即座に削除されます。
+- **メタデータ方針:** `com.apple.quarantine` は保持し、`com.apple.ResourceFork`・カスタム拡張属性・ACL・変更不可/追記フラグは除去して権限 `0o400` で配置します。
+- **主なコマンド:** `add [--stdin0]`、`show`、`hide`、`clear`、`remove ID`、`quit`、`list [--json | --numbered]`、`put (SELECTION | --all) [--to DIR] [--as-dir NAME]`、`status [--json]`、`integration install yazi`、`integration doctor yazi`、`help`、`--version`。終了コード `8` の場合は再実行前に `poros list`（`put` の場合は出力先）を確認してください。
 
-`poros add --stdin0` は NUL で終わる UTF-8 パスを読み込みます。入力と JSON メッセージの上限はそれぞれ 128 KiB です。`poros show` は一覧を開き、`poros hide` は内容を保持して両パネルを隠します。起動するのは add と show のみです。`poros list --json` の id を `poros remove ID` に渡すとその項目だけを外せます。`poros status --json` は状態と件数を返します。プロトコル v4 に対応しており、旧バージョンとは再起動せずに終了コード 6 で拒否します。終了コード 8 の場合は再実行前に `poros list` を確認してください。
+`poros put 1,3 --as-dir "My Export"` は、コピー先に新しいサブディレクトリを作成します。`--to DIR` で親ディレクトリを指定できます。`NAME` には単一のディレクトリ名を指定します。すべてのコピーが成功した時点でサブディレクトリが表示されます。同名の項目がある場合は失敗します。
 
-`poros list --numbered` は 1 から始まる番号とファイル名を表示します。`poros put 1,3,6...9` は指定した項目を現在の作業ディレクトリへコピーします。`--to DIR` で既存のローカルディレクトリを指定できます。番号の代わりに `poros list --json` の UUID を指定できます。`poros put --all` は全件をコピーします。
+## 対象別ドキュメント（英語）
 
-Put はシェルフの項目を保持し、コピーしたファイル名を JSON 配列で出力します。指定が無効な場合、同名のファイルがある場合、または選択したファイル名が競合する場合はコピーを開始しません。処理中に作成されたファイルも上書きしません。途中まで出力した場合は、完了済みのファイル名を標準エラー出力に表示します。GUI が読み取り専用のファイル記述子を渡し、CLI がコピー先へ書き込みます。
-
-`poros put 1,3 --as-dir "My Export"` は、現在の作業ディレクトリに新しいサブディレクトリを作成してコピーします。`--to DIR` で親ディレクトリを指定できます。`NAME` にはパスではなく、単一のディレクトリ名を指定します。すべてのコピーが成功した時点でサブディレクトリが表示されます。同名の項目がある場合は失敗します。
-
-ミニパネルからは全件をドラッグします。対象を確認してから一覧で選択してください。フルディスクアクセスは付与しないでください。
+- **利用者向け:** [CLI・シェルフリファレンス](docs/cli-reference.md) · [インストールとライフサイクル](docs/installation.md) · [Yazi 連携](examples/yazi/README.md)
+- **連携開発者向け:** [ターミナルワークフローと連携ガイド](docs/integrations.md)
+- **コントリビューター向け:** [アーキテクチャとセキュリティモデル](docs/architecture.md) · [開発・検証ガイド](docs/contributing.md) · [検証記録](verification/README.md) · [設計決定記録](verification/decision-record.md)
