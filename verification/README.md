@@ -1,6 +1,6 @@
 # Snapshot staging verification and security boundaries
 
-Base `feat/snapshot-staging` (derived from `feat/terminal-install` PR #6 and upstream `hnsol/clip-scylf` `97bc3b4` under [MIT license](../LICENSE)). Architectural evidence and benchmark comparisons are recorded in [decision-record.md](decision-record.md). GUI redesign deviations, generated vector assets, benchmarks, and pending manual checks are recorded in [GUI-REDESIGN.md](GUI-REDESIGN.md).
+Poros is derived from upstream `hnsol/clip-scylf` `97bc3b4` under the [MIT license](../LICENSE). For architecture details and the current contributor test suite, see [Architecture and security model](../docs/architecture.md) and [Contributing and verification](../docs/contributing.md). Historical research and benchmark comparisons are recorded in [decision-record.md](decision-record.md). GUI redesign deviations, generated vector assets, benchmarks, and pending manual checks are recorded in [GUI-REDESIGN.md](GUI-REDESIGN.md).
 
 ## Threat model and residual risks
 
@@ -35,7 +35,9 @@ python3 verification/yazi.py --limit
 python3 verification/benchmark-spool.py
 ```
 
-### Automated evidence recorded on 2026-12-14 (macOS 27.0.1 arm64, ad-hoc signing)
+### Baseline evidence recorded on 2026-12-14 (macOS 27.0.1 arm64, ad-hoc signing)
+
+This snapshot reflects the initial Protocol v3 migration baseline. Current targets and test counts are tracked in [Contributing and verification](../docs/contributing.md#automated-verification-suite).
 
 - `swift test`: **25/25 passed** (16 `PorosTests` + 9 `SpoolTests`).
 - `CODESIGN_IDENTITY=- ./build.sh` + `codesign --verify --strict --deep build/Poros.app`: passed with zero entitlements.
