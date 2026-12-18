@@ -5,9 +5,10 @@ let usage = """
 poros add [--] PATH... | poros add --stdin0
 poros show | hide | clear | remove ID | quit
 poros list [--json | --numbered]
-poros put SELECTION [--to DIR] | poros put --all [--to DIR]
+poros put (SELECTION | --all) [--to DIR] [--as-dir NAME]
     Use numbers, inclusive ranges (1,3,6...9), or shelf UUIDs.
     Copy into DIR or the working directory without replacing existing files.
+    Use --as-dir NAME to copy into a new subdirectory. NAME must be a single directory name.
 poros status [--json]   Service state and item count
 poros integration install yazi | poros integration doctor yazi
 poros help | --help | --version
@@ -97,19 +98,28 @@ struct Status: Encodable {
     let count: Int
 }
 
-func putArguments(_ arguments: ArraySlice<String>, cwd: String) throws -> (PutSelection, String) {
+func putArguments(_ arguments: ArraySlice<String>, cwd: String) throws -> (PutSelection, String, String?) {
     var selectors: [String] = []
     var directory: String?
+    var directoryName: String?
     var remaining = arguments
     while let next = remaining.popFirst() {
-        if next == "--to" {
-            guard directory == nil, let value = remaining.popFirst(), !value.isEmpty else { throw Failure.usage }
-            directory = value
-        } else {
+        guard next == "--to" || next == "--as-dir" else {
             selectors.append(next)
+            continue
         }
+        let isParent = next == "--to"
+        guard (isParent ? directory : directoryName) == nil else {
+            throw PutError.usage("\(next) can only be used once.")
+        }
+        let operand = isParent ? "directory path" : "single directory name"
+        guard let value = remaining.popFirst(), !["--to", "--as-dir", "--all"].contains(value),
+              isParent ? !value.isEmpty : SpoolLayout.isValidFilename(value) else {
+            throw PutError.usage("\(next) requires a \(operand).")
+        }
+        if isParent { directory = value } else { directoryName = value }
     }
-    return (try PutSelection(selectors), directory ?? cwd)
+    return (try PutSelection(selectors), directory ?? cwd, directoryName)
 }
 
 var operation = "arguments"
@@ -173,13 +183,15 @@ do {
                 throw error
             }
         } else if args.first == "put" {
-            let (selection, directory) = try putArguments(args.dropFirst(), cwd: cwd)
+            let (selection, directory, directoryName) = try putArguments(args.dropFirst(), cwd: cwd)
             let request = try Request(op: .put, selection: selection)
             let app = try pairedApp()
             _ = try Endpoint().send(
                 request,
                 verify: { try verify($0, app: app) },
-                consumeFiles: { files in print(try json(Put.copy(files, to: directory))) },
+                consumeFiles: { files in
+                    print(try json(Put.copy(files, to: directory, asDirectory: directoryName)))
+                },
                 launch: { try launch(app) }
             )
         } else {
