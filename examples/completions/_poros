@@ -8,7 +8,11 @@ else
             [[ $words[3] == --stdin0 ]] || _files ;;
         list) (( CURRENT == 3 )) && compadd -- --json --numbered ;;
         put)
-            if [[ ${words[CURRENT-1]} == --to ]]; then _directories; else compadd -- --all --to; fi ;;
+            case ${words[CURRENT-1]} in
+                --to) _directories ;;
+                --as-dir) ;;
+                *) compadd -- --all --to --as-dir ;;
+            esac ;;
         status) (( CURRENT == 3 )) && compadd -- --json ;;
     esac
 fi

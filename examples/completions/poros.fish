@@ -4,5 +4,6 @@ complete -c poros -n '__fish_seen_subcommand_from list status' -l json
 complete -c poros -n '__fish_seen_subcommand_from list' -l numbered
 complete -c poros -n '__fish_seen_subcommand_from put' -l all
 complete -c poros -n '__fish_seen_subcommand_from put' -l to -x -a '(__fish_complete_directories)'
+complete -c poros -n '__fish_seen_subcommand_from put' -l as-dir -x
 complete -c poros -n '__fish_seen_subcommand_from add; and test (count (commandline -opc)) -eq 2' -l stdin0 -a '--'
 complete -c poros -n '__fish_seen_subcommand_from add; and not contains -- --stdin0 (commandline -opc)' -F

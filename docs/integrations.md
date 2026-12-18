@@ -6,32 +6,35 @@ Use Poros from interactive shells, static shell completions, editors, or custom 
 
 In Bash and Zsh, quote filename variables and pass `--` before operands so filenames with spaces or leading dashes work safely. The shell expands globs before `poros` starts.
 
+Make sure the shelf has room for two more items. Create two sample files with unique names and choose one staging command.
+
 ```sh
 d=$(mktemp -d /private/tmp/poros.XXXXXXXX) || exit 1
-printf 'first\n' > "$d/one file.txt"
-printf 'second\n' > "$d/-dash.txt"
+printf 'first\n' > "$d/one file ${d##*/}.txt"
+printf 'second\n' > "$d/-dash ${d##*/}.txt"
 
-# Stage glob matches or explicit paths
+# Stage glob matches
 files=("$d"/*)
 poros add -- "${files[@]}"
 
-# Stage via NUL-delimited streams
-find "$d" -type f -print0 | poros add --stdin0
-fd --type f --print0 . "$d" | fzf --multi --read0 --print0 | poros add --stdin0
+# Or stage via a NUL-delimited stream
+# find "$d" -type f -print0 | poros add --stdin0
+# fd --type f --print0 . "$d" | fzf --multi --read0 --print0 | poros add --stdin0
 
-# Inspect and export
 poros status --json
-poros list
-poros list --json
 poros list --numbered
-mkdir "$d/export"
-poros put 1 --to "$d/export"
+poros list --json
+```
 
-# Remove a specific item by UUID from list --json, or clear all
-id=$(poros list --json | python3 -c 'import json, sys; print(json.load(sys.stdin)[0]["id"])')
-poros remove "$id"
-poros clear
-poros quit
+Find the sample filenames in the JSON output and copy their UUIDs. Use the UUIDs to export and remove only the sample entries. If you staged one sample, omit the second UUID and its removal command.
+
+```sh
+first='PASTE-FIRST-SAMPLE-UUID-HERE'
+second='PASTE-SECOND-SAMPLE-UUID-HERE'
+mkdir "$d/export"
+poros put "$first" "$second" --to "$d/export"
+poros remove "$first"
+poros remove "$second"
 rm -rf "$d"
 ```
 

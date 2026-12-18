@@ -16,8 +16,8 @@ This reference covers every `poros` command, selector syntax, snapshot staging p
 | `poros list` | No | Prints `[]` | JSON array of filenames |
 | `poros list --json` | No | Prints `[]` | JSON array of item objects |
 | `poros list --numbered` | No | Prints nothing | Numbered 1-based lines |
-| `poros put SELECTION [--to DIR]` | No | Fails with exit `3` | JSON array of copied basenames |
-| `poros put --all [--to DIR]` | No | Fails with exit `3` | JSON array of copied basenames |
+| `poros put SELECTION [--to DIR] [--as-dir NAME]` | No | Fails with exit `3` | JSON array of copied basenames |
+| `poros put --all [--to DIR] [--as-dir NAME]` | No | Fails with exit `3` | JSON array of copied basenames |
 | `poros status` | No | Prints `stopped 0` | `running N` or `stopped 0` |
 | `poros status --json` | No | Prints `{"count":0,"state":"stopped"}` | JSON object |
 | `poros integration install yazi` | No | Installs bundled plugin locally | Status and TOML snippet |
@@ -85,6 +85,7 @@ Copy staged snapshots into a local directory without altering the shelf:
 ```sh
 poros put 1,3,6...9 --to /path/to/export
 poros put --all --to /path/to/export
+poros put 1,3 --as-dir "My Export"
 ```
 
 ### Selection syntax
@@ -97,6 +98,7 @@ poros put --all --to /path/to/export
 ### Destination rules and failure behavior
 
 - `--to DIR` specifies an existing local directory (local mount required). Omit `--to` to copy into the CLI working directory. `--to` can appear once and requires a nonempty path.
+- `--as-dir NAME` copies into a new subdirectory of the destination. Use a single directory name. Put publishes the directory after all copies succeed and fails if the name already exists.
 - `poros put` outputs a JSON array of copied basenames in shelf order.
 - Selected snapshots resolve against a single serialized shelf snapshot and remain on the shelf after copying.
 - Before publishing any file, `poros put` verifies that the destination is local, no destination path exists, and no two selected basenames collide under the destination filesystem's naming rules (for example, case-insensitive APFS collisions).

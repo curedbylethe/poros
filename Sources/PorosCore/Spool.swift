@@ -83,7 +83,7 @@ package struct SpoolLayout {
         !name.isEmpty
             && name != "."
             && name != ".."
-            && !name.contains("/")
+            && !name.utf8.contains(UInt8(ascii: "/"))
             && !name.utf8.contains(0)
             && name.utf8.count <= 255
     }
