@@ -1,12 +1,14 @@
 # projectmem - poros
 
-_Last updated: 2026-12-16_
+_Last updated: 2026-12-20_
 
 ## Project purpose
 **[日本語のドキュメントは README_ja.md にあります →](README_ja.md)**
 
 ## Recent issues
+- [OPEN] #0034 Direct invocation of build/Poros.app/Contents/MacOS/poros-cli rejects pairing for existing status, while the supported build/poros symlink and relocated bundle in smoke pass. [Sources/poros/main.swift:17] (open)
 - [OPEN] #0029 Yazi verification recorded no argv call after simulated keypress on the Put release-based worktree; investigate harness timing. [verification/yazi.py:110] (open)
+  - Failed attempt: On release stack 7df59a0, installer and CLI smoke passed but the Yazi PTY first Yank assert at line 172 saw no argv call.
 - [OPEN] #0013 Overlapping Poros installs can move and delete the first successful app, leaving its PATH symlink dangling. [install.sh:57] (open)
 - [OPEN] #0006 Mounted network paths passed admission and could block AppKit drag validation. Restrict prototype to local volumes. (open)
   - Partial attempt: ClipItem rejects volumes lacking MNT_LOCAL. swift test passed 15 tests on local volume. No remote mount exercised. realpath and drag checks can still block.
@@ -14,6 +16,9 @@ _Last updated: 2026-12-16_
   - Partial attempt: Checked socket peer PID and bundle before transmission, disabled launch substitution, snapshot drag selection and validate entire set. Live smoke passed. Signer authentication and interactive drops remain unverified.
 - [OPEN] #0002 Full panel opened empty misses inactive mini on first add and can remain open when switching to empty mini. (open)
   - Partial attempt: Show inactive mini on first full-panel admission. Order out full before empty guard. Native verification pending.
+- [DONE] #0037 gh pr checks --watch exited zero after a cancelled tap job, which dispatched brew pr-pull before all checks passed [homebrew-tap/.github/workflows/publish.yml] (fixed)
+- [DONE] #0036 PR #19 tutorial cleanup clears unrelated Poros shelf entries [README.md:44] (fixed)
+- [DONE] #0035 Yazi doctor reports success for append-only Poros y/p bindings shadowed by defaults, and ignores inherited HOME for config fallback. [Sources/poros/Yazi.swift] (fixed)
 - [DONE] #0033 PR #17 review found grouped Put checks destination collisions after copying, gives opaque CLI errors, and omits --as-dir shell completions. [Sources/PorosCore/Put.swift:109] (fixed)
 - [DONE] #0032 Filename validation uses Swift Character matching for slashes, so a slash joined to a combining mark can evade the path separator check. [Sources/PorosCore/Spool.swift:86] (fixed)
 - [DONE] #0031 Yazi PTY Put error check expected a long contiguous string, but native notifications draw and resize across terminal frames. [verification/yazi.py:182] (fixed)
@@ -21,10 +26,7 @@ _Last updated: 2026-12-16_
 - [DONE] #0028 GitHub #12 adds CLI Put and needs approval for snapshot handoff across concurrent shelf changes and shutdown. [Sources/PorosCore/Protocol.swift:22] (fixed)
 - [DONE] #0027 A running Poros can outlive the removal of its executable during Homebrew uninstall or old-keg cleanup. [Sources/QuickDrop/main.swift:490] (fixed)
 - [DONE] #0026 Poros handles AppKit Quit but SIGTERM bypasses the delegate, leaving staged files for the next startup cleanup. [Sources/QuickDrop/main.swift:228] (fixed)
-- [DONE] #0025 The published Poros formula still prints prototype and pending FDA-off drag verification caveats after the maintainer completed manual verification. [Formula/poros.rb:20] (fixed)
-- [DONE] #0024 Poros build.sh invokes SwiftPM’s manifest sandbox inside Homebrew’s build sandbox. The nested sandbox fails with sandbox_apply: Operation not permitted. [build.sh:6] (fixed)
-- [DONE] #0023 Homebrew source formula validation needs an isolated prefix and API cache to avoid writing to the installed Homebrew repository. (fixed)
-- ...and 19 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
+- ...and 22 older fixed issues not shown (`pjm search`, or `get_issue(issue_id)` via MCP)
 
 ## Decisions
 - Use the researched per-user Unix stream socket for the local CLI slice. Keep existing unsandboxed build with a new bundle ID, no FDA requirement and no clipboard input. Receiver access remains unproven.
@@ -36,40 +38,41 @@ _Last updated: 2026-12-16_
 - Approved GitHub #12 Put: GUI resolves one shelf snapshot and sends verified read-only descriptors via SCM_RIGHTS. CLI owns destination writes and exclusive publication. Reject spool leases and GUI destination writes. [Sources/PorosCore/Protocol.swift]
 - Package the Yazi adapter inside signed Poros.app Resources for issue #13. Users explicitly copy the plugin and merge bindings. Native Yazi Put sends the displayed snapshot UUIDs and captured active directory to the CLI. [examples/yazi/poros.yazi/main.lua]
 - Put --as-dir accepts one basename under --to or the working directory. The CLI publishes its existing private staging directory with an exclusive rename after all copies succeed. Existing destinations are rejected and stdout keeps the JSON basename array. [Sources/PorosCore/Put.swift:79]
+- Yazi integration installs from Poros.app with exclusive publication. Doctor checks inherited PATH, the PTY-tested Yazi 26.9.1, bundled plugin bytes, and static Yank/Put keymap conflicts. Users merge the printed bindings.
 
 ## Notes
-- Spool-probe feasibility (verification/spool-probe/) verified CLI fclonefileat staging for Desktop/Documents/Downloads without FDA, GUI TCC, bookmarks, App Groups, or paid signing; interactive native drag hashes remain manual in Appendix B. [verification/decision-record.md]
-- gotcha: open/openat without O_NONBLOCK hangs indefinitely on a FIFO before fstat runs; also unsandboxed ad-hoc CLI under launchd triggers tccd AUTHREQ_PROMPTING for Desktop instead of immediate EPERM. [verification/spool-probe/SpoolCommon.swift:235]
-- gotcha: xctest default umask(0o022) races bind() vs chmod(0o600) in concurrent cold-start tests unless umask(0o077) is set like PorosGUI; Launch Services also needs ~0.25s settle after pkill -x Poros before immediate cold relaunch. [Tests/PorosCoreTests/PorosTests.swift:309]
-- New feature: feat: redesign Poros GUI with Oblique Cut identity [Sources/QuickDrop/Controls.swift]
-- Release preparation is in build/release-v1.0.0. Local source tag v1.0.0 points to 9ad7ca4 and local tap commit is 770d4bc. The isolated Homebrew install, formula test, and packaged CLI smoke test passed. No remote writes.
-- Maintainer reported all manual FDA-off drag receipt tests passed for local Poros v1.0.0 after using the paired CLI. Raw receipt hashes and per-destination evidence were not supplied. Publication remains on hold.
 - Verified the public Poros v1.0.0 release has no uploaded binaries. A clean isolated Homebrew prefix tapped curedbylethe/tap from GitHub, built the published formula, passed brew test with bundle signature validation, and printed poros 1.0.0.
 - Local feat/poros-quit commit 4e4ff23 adds blocking quit. 30 Swift tests, app build, installer and Yazi checks passed. Smoke verified already stopped, invalid args, rejection of another Poros bundle, and immediate snapshot cleanup after paired quit. Fish syntax check unavailable.
 - Published Poros v1.0.1 at b5e952d and source-only tap commit ac4c82a without moving v1.0.0. All 30 Swift tests passed. Verified the public formula builds, passes brew test, reports 1.0.1, and gracefully quits during an actual isolated brew uninstall.
 - Merge: Package Yazi integration with Poros Yank and Put
+- gotcha: Yazi 26.9.1 ships a single-key ; binding in the manager. Poros ; y and ; p should be in prepend_keymap so the default ; does not take precedence. [Sources/poros/Yazi.swift]
+- New feature: Add Yazi integration install and doctor commands [Sources/poros/Yazi.swift]
+- Published Poros v1.0.2 at c207fd5 after merging PRs #18–20. Verified 34 Swift tests, signed app and versions, installer, live CLI smoke, and an unchanged Yazi 26.9.1 PTY rerun. Tap update is PR #12.
+- Pre-defork GitHub ID 1486028308: verified Hypomnema forge-history at 8b25831 (5 issues, 13 PRs, 8 comments, 4 reviews), published branch to origin, and tested all-ref bundle recovery under build/defork-1486028308. Detach awaits GitHub Settings confirmation.
+- Merge: docs: credit clip-scylf and link Poros GitHub history
+- GitHub self-service detachment succeeded for curedbylethe/poros (ID 1486028308 unchanged, fork=false). Verified original branches, tags, 3 release IDs, native issue/PR IDs and content, and forge-history at 8b25831. Published upstream attribution and archive links in docs commit 1cb5663.
 
 ## Key files
 - `Sources/QuickDrop/main.swift`
-- `AGENTS.md`
-- `CLAUDE.md`
-- `Info.plist`
-- `README.md`
-- `Resources/AppIcon.icns`
-- `Resources/AppIcon.png`
+- `Sources/QuickDrop/ManifestView.swift`
 - `build.sh`
+- `README.md`
 - `README_ja.md`
+- `Sources/QuickDrop/Controls.swift`
+- `verification/yazi.py`
+- `AGENTS.md`
 - `llms.txt`
-- `examples/yazi/README.md`
-- `examples/yazi/copy-files-to-pasteboard.swift`
-- `examples/yazi/keymap-snippet.toml`
-- `examples/yazi/system-clipboard.yazi/main.lua`
-- `27.2`
-- `Socket.swift`
-- `path.utf8`
-- `./build.sh`
-- `XCTestCase.bind`
-- `Darwin.bind`
+- `Sources/QuickDrop/MiniView.swift`
+- `Sources/PorosCore/Spool.swift`
+- `Sources/PorosCore/Put.swift`
+- `CLAUDE.md`
+- `verification/install.zsh`
+- `install.sh`
+- `.github/workflows/macos.yml`
+- `verification/decision-record.md`
+- `Tools/generate-assets.swift`
+- `Sources/poros/Yazi.swift`
+- `Resources/AppIcon.icns`
 
 ## Open questions
 - None logged yet.
