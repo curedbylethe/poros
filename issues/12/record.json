@@ -1,0 +1,31 @@
+{
+  "format_version": 1,
+  "kind": "issue",
+  "id": "7034683207",
+  "node_id": "I_kwDOWJL-FM8AAAABo0y_Rw",
+  "number": 12,
+  "url": "https://github.com/curedbylethe/poros/issues/12",
+  "title": "Add copy-only Put for staged files",
+  "body": "## Reported\n\nAdd a terminal Put command for a shelf of up to 20 files. Users need to copy one entry, choose a subset by number, combine comma-separated numbers and ranges, or put the whole shelf. Named folders and ZIP archives are possible group outputs.\n\n## Symptom\n\nCLI users can stage and list files, but exporting the staged copies currently requires a drag from the GUI.\n\n## Reason\n\n`Sources/PorosCore/Protocol.swift:22` has no export operation. The descriptors returned by `list` contain a UUID, name, size, and staging method. The CLI has no way to release selected snapshots into a destination directory.\n\n## Kind\n\nFeature. Priority P1 because Put completes the terminal yank-and-put workflow.\n\n## User story\n\nAs a terminal user, I want to copy selected Poros snapshots into my working directory so I can reuse the shelf without leaving the terminal.\n\n## Acceptance criteria\n\n- Add `poros put` with an explicit selection. Support 1-based numbers, comma-separated combinations, inclusive ranges such as `1,3,6...9`, stable UUIDs, and `--all`. Resolve selection against one shelf snapshot and reject invalid selectors before writing.\n- Provide a numbered human-readable list. Preserve the existing list formats and UUIDs for scripts and picker integrations.\n- Default to the working directory and accept `--to DIR`. Copy staged content and retain shelf entries.\n- Reject existing destinations and conflicting basenames before copying. Prevent replacement if a conflict arises during publication. Report completed files if a partial write occurs.\n- Verify one, several, and all 20 items, duplicate filenames, unusual names, and a destination failure. Verify snapshot access during concurrent shelf changes and document the explicit CLI release alongside native drag.\n\n## Notes\n\nA named folder via `--as-dir NAME` is the first grouped-output follow-up. Evaluate ZIP separately when there is a sharing workflow that needs an archive. The Yazi Put binding can build on stable UUID selection.\n",
+  "state": "closed",
+  "state_reason": "completed",
+  "author": {
+    "id": "106576103",
+    "login": "curedbylethe",
+    "type": "User",
+    "node_id": "U_kgDOBlo45w"
+  },
+  "assignees": [],
+  "label_ids": [
+    "13367224823"
+  ],
+  "milestone_id": null,
+  "locked": false,
+  "active_lock_reason": null,
+  "created_at": "2026-12-15T18:58:31Z",
+  "updated_at": "2026-12-16T01:44:17Z",
+  "closed_at": "2026-12-16T01:44:17Z",
+  "provider": {
+    "author_association": "OWNER"
+  }
+}

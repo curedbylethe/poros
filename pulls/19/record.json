@@ -1,0 +1,54 @@
+{
+  "format_version": 1,
+  "kind": "pull_request",
+  "id": "5900693701",
+  "node_id": "PR_kwDOWJL-FM8AAAABX7VwxQ",
+  "number": 19,
+  "url": "https://github.com/curedbylethe/poros/pull/19",
+  "title": "Audit and reorganize documentation by audience",
+  "body": "## Summary\n\nStacked on #18 (`feat/yazi-integration-commands`).\n\n- Reorganize documentation around first-time users, integration authors, and contributors with one owning document per topic:\n  - `README.md` — prerequisites, Homebrew setup, copyable first-transfer walkthrough, and audience links.\n  - `docs/cli-reference.md` — commands, flags, `put` selector syntax, floating panel controls, snapshot limits, and exit-code recovery.\n  - `docs/installation.md` — source builds, `./install.sh`, environment variables, upgrades, moving `Poros.app`, uninstall, and exit `5` troubleshooting.\n  - `docs/integrations.md` — safe shell pipelines, static completions, Helix caveats, and authoring guidelines for external adapters.\n  - `docs/architecture.md` — CLI-owned APFS snapshot staging, shelf lifecycle and GC, Protocol v4 IPC, `SCM_RIGHTS` descriptor transfer, CLI-side `Put.copy`, and same-UID trust boundaries.\n  - `docs/contributing.md` — repository layout, design invariants, build/signing steps, CI vs subsystem automated checks, and manual drag/UI checklists.\n- Update `README_ja.md`, `examples/yazi/README.md`, `verification/README.md`, `llms.txt`, `AGENTS.md`, and `CLAUDE.md` to match the current Protocol v4 / AppKit-only implementation and fix stale links.\n\nNote: `origin/main` includes PR #17 (`poros put --as-dir`), which is not yet on #18 (`4f32b32`). `--as-dir` is omitted here so every documented flag verifies against this branch's code and should be added after #18 rebases or merges onto `main`.\n\n## Verification\n\n- `swift test`: 34/34 passed (32 `PorosCoreTests` + 2 `PorosGUITests`).\n- Exercised CLI walkthrough against `./build/poros` (`--version`, `--help`, `add --`, `add --stdin0`, `status`, `list`, `put`, `remove`, `clear`, `quit`) in a disposable `/private/tmp` directory.\n- Verified 77 relative Markdown links and heading anchors across all 12 documentation files.\n- Advisory Vale (`vale --no-global` with Engentic baseline): 0 errors, 0 warnings, and 0 suggestions across 8 English Markdown files.\n- Completed a fresh cold-reader review across all three audience paths and resolved all identified gaps.",
+  "state": "closed",
+  "draft": false,
+  "author": {
+    "id": "106576103",
+    "login": "curedbylethe",
+    "type": "User",
+    "node_id": "U_kgDOBlo45w"
+  },
+  "assignees": [],
+  "requested_reviewers": [],
+  "requested_teams": [],
+  "label_ids": [],
+  "milestone_id": null,
+  "locked": false,
+  "active_lock_reason": null,
+  "created_at": "2026-12-18T04:22:52Z",
+  "updated_at": "2026-12-18T14:13:09Z",
+  "closed_at": "2026-12-18T14:13:09Z",
+  "merged_at": "2026-12-18T14:13:09Z",
+  "merge_commit_sha": null,
+  "base": {
+    "ref": "main",
+    "sha": "546a8253d971c8a198adc54d2bb5c186e304c1cd",
+    "label": "curedbylethe:main",
+    "repo": {
+      "id": "1486028308",
+      "full_name": "curedbylethe/poros",
+      "private": false
+    }
+  },
+  "head": {
+    "ref": "docs/reorganize-documentation",
+    "sha": "af493f161ac5eae0f78a9d52c28a7ce69d601b82",
+    "label": "curedbylethe:docs/reorganize-documentation",
+    "repo": {
+      "id": "1486028308",
+      "full_name": "curedbylethe/poros",
+      "private": false
+    }
+  },
+  "provider": {
+    "issue_id": "7094374465",
+    "author_association": "OWNER"
+  }
+}

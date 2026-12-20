@@ -1,0 +1,12 @@
+{
+  "format_version": 1,
+  "kind": "label",
+  "id": "13367224880",
+  "node_id": "LA_kwDOWJL-FM8AAAADHL-qMA",
+  "url": "https://api.github.com/repos/curedbylethe/poros/labels/wontfix",
+  "name": "wontfix",
+  "description": "This will not be worked on",
+  "color": "ffffff",
+  "default": true,
+  "archived": null
+}

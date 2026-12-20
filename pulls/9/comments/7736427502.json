@@ -1,0 +1,24 @@
+{
+  "format_version": 1,
+  "kind": "issue_comment",
+  "id": "7736427502",
+  "node_id": "IC_kwDOWJL-FM8AAAABzSCD7g",
+  "url": "https://github.com/curedbylethe/poros/pull/9#issuecomment-7736427502",
+  "parent": {
+    "kind": "pull_request",
+    "number": 9,
+    "id": "5843669459"
+  },
+  "author": {
+    "id": "106576103",
+    "login": "curedbylethe",
+    "type": "User",
+    "node_id": "U_kgDOBlo45w"
+  },
+  "body": "## Review response\n\n- Review: [PR #9 plan review](https://github.com/curedbylethe/poros/pull/9#pullrequestreview-6351680651)\n- Reviewed head: [faa46274f950ca7bc6696f93e5d67f5578382adc](https://github.com/curedbylethe/poros/commit/faa46274f950ca7bc6696f93e5d67f5578382adc)\n- New head: [d20ecc4a13af3f24c604ad6eaa89e9539047f84d](https://github.com/curedbylethe/poros/commit/d20ecc4a13af3f24c604ad6eaa89e9539047f84d), `faa46274f950ca7bc6696f93e5d67f5578382adc..d20ecc4a13af3f24c604ad6eaa89e9539047f84d` (7 commits)\n\nOutcome: 6 findings fixed, 0 already fixed, 0 not reproducible, 0 disagreed, 0 deferred; no blocking findings remain open.\n\n| Finding | Status | Change |\n|---|---|---|\n| 1. Mini handle cannot drag staged files | Fixed in [4381f92](https://github.com/curedbylethe/poros/commit/4381f9290193ca63e374eca52c3ecd07c620729c) | `MiniRootView.configure(shelf:)` assigns the existing shelf to `MiniDragView`, and `main.swift` configures the mini view with it. [MiniView.swift](https://github.com/curedbylethe/poros/blob/d20ecc4a13af3f24c604ad6eaa89e9539047f84d/Sources/QuickDrop/MiniView.swift#L57-L59) |\n| 2. Removing an earlier row discards a surviving selection | Fixed in [0de483a](https://github.com/curedbylethe/poros/commit/0de483a9f0aa90c6f805a08e598f81e1c14f2740) | `update(items:)` snapshots retained IDs before `reloadData`, restores rows from that snapshot, and resynchronizes `selectedIDs` after reload. [ManifestView.swift](https://github.com/curedbylethe/poros/blob/d20ecc4a13af3f24c604ad6eaa89e9539047f84d/Sources/QuickDrop/ManifestView.swift#L358-L366) |\n| 3. Keyboard focus disappears in the manifest table with no selection | Fixed in [7587d4e](https://github.com/curedbylethe/poros/commit/7587d4e79418bbc2965118c98dbd50887a123961) | `ManifestRootView` draws a 2 px focus outline around the table viewport when the table is keyboard-focused with no selection, and redraws on focus changes. [ManifestView.swift](https://github.com/curedbylethe/poros/blob/d20ecc4a13af3f24c604ad6eaa89e9539047f84d/Sources/QuickDrop/ManifestView.swift#L595-L602) |\n| 4. Footer drag preview starts at an offset from the pointer | Fixed in [af7152e](https://github.com/curedbylethe/poros/commit/af7152ec8b79fc480dbc985eb21484f2e7a26738) | `makeStagedDraggingItems` converts the event location into the source view's flipped coordinates and places the preview below the pointer. [Controls.swift](https://github.com/curedbylethe/poros/blob/d20ecc4a13af3f24c604ad6eaa89e9539047f84d/Sources/QuickDrop/Controls.swift#L15-L43) |\n| 5. The asset generator silently misreads relative SVG commands | Fixed in [4e1eb3e](https://github.com/curedbylethe/poros/commit/4e1eb3e8937ce62d31c13220d3ab1b912217a59e) | The tokenizer now captures all ASCII command letters so unsupported commands fail explicitly, and the malformed-master tests cover a relative `l` command. [generate-assets.swift](https://github.com/curedbylethe/poros/blob/d20ecc4a13af3f24c604ad6eaa89e9539047f84d/Tools/generate-assets.swift#L18) · [DesignAssetsTests.swift](https://github.com/curedbylethe/poros/blob/d20ecc4a13af3f24c604ad6eaa89e9539047f84d/Tests/PorosCoreTests/DesignAssetsTests.swift#L51) |\n| 6. Appendix B names a removed drag control | Fixed in [50ce4d6](https://github.com/curedbylethe/poros/commit/50ce4d6f410f5423c11a5470c80a9b6c8625691a) | Step 3 now directs testers to drag from the mini panel body (the count and staged-size surface). [verification/README.md](https://github.com/curedbylethe/poros/blob/d20ecc4a13af3f24c604ad6eaa89e9539047f84d/verification/README.md#L50) |\n\nVerified at d20ecc4:\n\n```sh\nswift build\nswift test\nCODESIGN_IDENTITY=- ./build.sh\ncodesign --verify --strict --deep build/Poros.app\nzsh verification/install.zsh\npython3 verification/smoke.py\n```\n\nAll passed (`swift test`: 30/30). Not rerun: `python3 verification/yazi.py*`, `python3 verification/benchmark-spool.py`, and interactive manual checks (drag receipt, live preview, VoiceOver, physical-display focus contrast).\n\nReady for re-review at `d20ecc4`.\n\n<!-- review-response to=https://github.com/curedbylethe/poros/pull/9#pullrequestreview-6351680651 head=d20ecc4a13af3f24c604ad6eaa89e9539047f84d -->\n",
+  "created_at": "2026-12-15T13:23:21Z",
+  "updated_at": "2026-12-15T13:23:21Z",
+  "provider": {
+    "author_association": "OWNER"
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "format_version": 1,
+  "kind": "pull_request",
+  "id": "5856244901",
+  "node_id": "PR_kwDOWJL-FM8AAAABXQ80pQ",
+  "number": 17,
+  "url": "https://github.com/curedbylethe/poros/pull/17",
+  "title": "Add --as-dir to Poros Put",
+  "body": "## Goal\n\nCopy selected shelf snapshots into a new named directory with one command.\n\n```sh\nporos put 1,3 --as-dir \"My Export\"\nporos put --all --to ~/Downloads --as-dir \"My Export\"\n```\n\n## What changed\n\n- Add `--as-dir NAME` to `poros put`. The parent defaults to the working directory or comes from `--to DIR`.\n- Publish the private staging directory with an exclusive rename after every copy succeeds. Preserve the existing JSON array of copied basenames.\n- Validate directory names as single path components and document the flag in both READMEs.\n\n## Verification\n\n- [x] `swift build` and `swift test` passed.\n- [x] `./build.sh` and `zsh verification/install.zsh` passed.\n- [x] `python3 verification/smoke.py` passed. Covers selected snapshots, `--all`, both parent modes, existing directories and symlinks, invalid names, and cleanup after collisions.\n- [x] `python3 verification/yazi.py` passed.\n\n\n## Project Memory\n\nA separate commit adds issue records `0023`–`0032` and refreshes the generated summary. The tracked issue history runs continuously from `0001` through `0032`.\n",
+  "state": "closed",
+  "draft": false,
+  "author": {
+    "id": "106576103",
+    "login": "curedbylethe",
+    "type": "User",
+    "node_id": "U_kgDOBlo45w"
+  },
+  "assignees": [],
+  "requested_reviewers": [],
+  "requested_teams": [],
+  "label_ids": [],
+  "milestone_id": null,
+  "locked": false,
+  "active_lock_reason": null,
+  "created_at": "2026-12-16T02:00:42Z",
+  "updated_at": "2026-12-18T03:36:39Z",
+  "closed_at": "2026-12-18T03:36:34Z",
+  "merged_at": "2026-12-18T03:36:34Z",
+  "merge_commit_sha": null,
+  "base": {
+    "ref": "main",
+    "sha": "ed4f4fde9f7ff51e3b2441d5e5328b651e96704d",
+    "label": "curedbylethe:main",
+    "repo": {
+      "id": "1486028308",
+      "full_name": "curedbylethe/poros",
+      "private": false
+    }
+  },
+  "head": {
+    "ref": "feat/put-as-dir",
+    "sha": "4fc0d571fbfde2e6c0e984ed2232133d2da8c436",
+    "label": "curedbylethe:feat/put-as-dir",
+    "repo": {
+      "id": "1486028308",
+      "full_name": "curedbylethe/poros",
+      "private": false
+    }
+  },
+  "provider": {
+    "issue_id": "7041754805",
+    "author_association": "OWNER"
+  }
+}

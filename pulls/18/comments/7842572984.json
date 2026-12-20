@@ -1,0 +1,24 @@
+{
+  "format_version": 1,
+  "kind": "issue_comment",
+  "id": "7842572984",
+  "node_id": "IC_kwDOWJL-FM8AAAAB03QquA",
+  "url": "https://github.com/curedbylethe/poros/pull/18#issuecomment-7842572984",
+  "parent": {
+    "kind": "pull_request",
+    "number": 18,
+    "id": "5900336685"
+  },
+  "author": {
+    "id": "106576103",
+    "login": "curedbylethe",
+    "type": "User",
+    "node_id": "U_kgDOBlo45w"
+  },
+  "body": "## Plan review\n\nReviewed head [`4f32b320679dd9a814bc37de32968fd148045dbb`](https://github.com/curedbylethe/poros/commit/4f32b320679dd9a814bc37de32968fd148045dbb).\nBase `main`, merge base [`ed4f4fde9f7ff51e3b2441d5e5328b651e96704d`](https://github.com/curedbylethe/poros/commit/ed4f4fde9f7ff51e3b2441d5e5328b651e96704d).\nFindings refer to the reviewed head. Fixes land in commits on top of it.\n\nThe CLI installs the bundled Yazi adapter and prints key bindings for manual merge. Doctor checks plugin bytes, inherited PATH, the tested Yazi version, and common keymap conflicts.\n\n**Verdict.** Ship with v1.0.2. Zero blocking findings. [macOS CI](https://github.com/curedbylethe/poros/actions/runs/50220024563) passed for the reviewed head.\n\n## Claims\n\n| Origin | Claim | Verdict | Evidence |\n| --- | --- | --- | --- |\n| PR summary | Add `poros integration install yazi` to install the bundled adapter without overwriting an existing plugin or keymap. Print the Yank and Put bindings for manual merge. | Met | A focused check of the reviewed source preserved the keymap bytes, reported an identical reinstall, and returned exit `7` while preserving custom plugin bytes. [Sources/poros/Yazi.swift](https://github.com/curedbylethe/poros/blob/4f32b320679dd9a814bc37de32968fd148045dbb/Sources/poros/Yazi.swift#L27) |\n| PR summary | Add `poros integration doctor yazi` to check plugin integrity, inherited PATH, the tested Yazi version, and common keymap conflicts. | Met by source inspection | The checks cover the advertised inputs and common layouts. [Sources/poros/Yazi.swift](https://github.com/curedbylethe/poros/blob/4f32b320679dd9a814bc37de32968fd148045dbb/Sources/poros/Yazi.swift#L97) |\n| PR summary | Document both commands and cover them in the Yazi integration check. | Met by source inspection | The guide explains setup and diagnostics. The harness asserts install preservation, version and PATH diagnostics, and keymap conflicts. [examples/yazi/README.md](https://github.com/curedbylethe/poros/blob/4f32b320679dd9a814bc37de32968fd148045dbb/examples/yazi/README.md#L3) · [verification/yazi.py](https://github.com/curedbylethe/poros/blob/4f32b320679dd9a814bc37de32968fd148045dbb/verification/yazi.py#L45) |\n| Release decision | Merge with the v1.0.2 tag. | Pending release | The installed Homebrew 1.0.1 CLI returned exit `2` for `integration doctor yazi`. The release plan resolves the mismatch once the Homebrew formula serves v1.0.2 with this change. |\n\n**Investigated.** Existing custom adapter and pre-existing keymap. The focused install check returned exit `7` for the custom plugin and preserved both files.\n\n**Not checked.** The local packaged build did not complete. The full Yazi PTY suite, live GUI checks, and published v1.0.2 formula were not independently verified.\n\n<!-- plan-review head=4f32b320679dd9a814bc37de32968fd148045dbb -->\n",
+  "created_at": "2026-12-18T14:00:15Z",
+  "updated_at": "2026-12-18T14:00:15Z",
+  "provider": {
+    "author_association": "OWNER"
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "format_version": 1,
+  "kind": "pull_request",
+  "id": "5851145778",
+  "node_id": "PR_kwDOWJL-FM8AAAABXMFmMg",
+  "number": 14,
+  "url": "https://github.com/curedbylethe/poros/pull/14",
+  "title": "Add copy-only Put for staged files",
+  "body": "## Goal\n\nAs a terminal user, I want to copy selected Poros snapshots into the working directory so I can reuse the shelf without leaving the terminal.\n\n## What changed\n\n- Add `poros put` with explicit positions, ranges, UUIDs, or `--all`, and `poros list --numbered`. Preserve the existing list output and keep selected entries on the shelf.\n- Resolve and open selected snapshots together. Protocol v4 passes read-only descriptors to the paired CLI, which copies to the working directory or `--to DIR`. Both bundled executables must be updated together.\n- Check every destination before copying and publish with exclusive rename. Preserve quarantine, clear inherited ACLs before creating output files, and report completed filenames if a publication conflict interrupts the batch.\n\n## Challenges\n\nPublication uses an exclusive rename after a full preflight. A competing writer can still create a destination during copying, so Put reports the files that it finished publishing before the conflict.\n\n## Plan deviations\n\nNone.\n\n## Follow-ups\n\nNone required to complete the CLI export.\n\n## Acceptance criteria\n\n- [x] Select by position, comma-separated combination, inclusive range, UUID, or all. Swift and packaged CLI tests exercise valid and invalid selections.\n- [x] Add numbered human-readable output. The packaged smoke confirms both existing JSON list contracts and numbered order.\n- [x] Copy to the working directory or `--to DIR` and keep entries on the shelf. Smoke verifies both destinations and compares the shelf before and after Put.\n- [x] Reject existing destinations and duplicate names. A manual race check verifies that a competing file stays intact and completed files appear in the error.\n- [x] Verify one, several, and 20 files, unusual names, failed destinations, and access after shelf cleanup. Swift and packaged tests cover those cases, including inherited ACLs and quarantine. Independent review passed.\n\n`swift build` and `swift test` passed (32 tests).\nThe signed app build, installer checks, and packaged smoke passed with `./build.sh`, `zsh verification/install.zsh`, and `python3 verification/smoke.py`. `python3 verification/yazi.py` passed on rerun after one simulated keypress produced no recorded command.\n\nCloses #12\n",
+  "state": "closed",
+  "draft": false,
+  "author": {
+    "id": "106576103",
+    "login": "curedbylethe",
+    "type": "User",
+    "node_id": "U_kgDOBlo45w"
+  },
+  "assignees": [],
+  "requested_reviewers": [],
+  "requested_teams": [],
+  "label_ids": [],
+  "milestone_id": null,
+  "locked": false,
+  "active_lock_reason": null,
+  "created_at": "2026-12-15T19:49:58Z",
+  "updated_at": "2026-12-16T01:44:15Z",
+  "closed_at": "2026-12-16T01:44:15Z",
+  "merged_at": "2026-12-16T01:44:15Z",
+  "merge_commit_sha": null,
+  "base": {
+    "ref": "main",
+    "sha": "b5e952de16143dde14b78ccee8fac17775fc8cc3",
+    "label": "curedbylethe:main",
+    "repo": {
+      "id": "1486028308",
+      "full_name": "curedbylethe/poros",
+      "private": false
+    }
+  },
+  "head": {
+    "ref": "feat/poros-put",
+    "sha": "8098461a87eaccb6c484e1ec978119a8239ddfed",
+    "label": "curedbylethe:feat/poros-put",
+    "repo": {
+      "id": "1486028308",
+      "full_name": "curedbylethe/poros",
+      "private": false
+    }
+  },
+  "provider": {
+    "issue_id": "7035686774",
+    "author_association": "OWNER"
+  }
+}

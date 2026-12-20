@@ -1,0 +1,24 @@
+{
+  "format_version": 1,
+  "kind": "issue_comment",
+  "id": "7842578330",
+  "node_id": "IC_kwDOWJL-FM8AAAAB03Q_mg",
+  "url": "https://github.com/curedbylethe/poros/pull/20#issuecomment-7842578330",
+  "parent": {
+    "kind": "pull_request",
+    "number": 20,
+    "id": "5908134242"
+  },
+  "author": {
+    "id": "106576103",
+    "login": "curedbylethe",
+    "type": "User",
+    "node_id": "U_kgDOBlo45w"
+  },
+  "body": "## Plan review\n\nReviewed head [`b11328fed58ba340ef70e567e3d2a1eb720701a1`](https://github.com/curedbylethe/poros/commit/b11328fed58ba340ef70e567e3d2a1eb720701a1).\nBase `docs/reorganize-documentation`, merge base [`8bf996114d676bda2e297d4efe470e244e883329`](https://github.com/curedbylethe/poros/commit/8bf996114d676bda2e297d4efe470e244e883329).\nFindings refer to the reviewed head. Fixes land in commits on top of it.\n\nThis change embeds a short Yazi-to-Finder demo in both READMEs. The animation shows staging, opening the shelf, and dragging a file into Finder.\n\n**Verdict.** Ship after #19’s cleanup fix. Zero blocking findings in this diff. [macOS CI](https://github.com/curedbylethe/poros/actions/runs/50307219205) passed for the reviewed head.\n\n## Claims\n\n| Origin | Claim | Verdict | Evidence |\n| --- | --- | --- | --- |\n| PR summary | Add `docs/assets/poros-demo.gif` (`1120x630`, 14.0s loop at 15 fps, 996 KB) recorded live on macOS in the Industrial Night palette, demonstrating selecting files in Yazi 26.9.1, staging with `; y`, revealing the floating Poros mini panel and Transfer Manifest, and dragging a staged file (`oblique-mark.png`) directly into Finder. | Partly met | `ffprobe` measured 1120×630, 210 frames at 15 fps, 14 seconds, and 1,019,984 bytes. Sampled frames show staging, the manifest, a drag preview, and `oblique-mark.png` in Finder. The recording environment and recipient bytes were not independently verified. |\n| PR summary | Embed the demo GIF near the top of `README.md` and `README_ja.md`. | Met | Both image references point to the checked-in GIF and include descriptive alt text. [README.md](https://github.com/curedbylethe/poros/blob/b11328fed58ba340ef70e567e3d2a1eb720701a1/README.md#L7) · [README_ja.md](https://github.com/curedbylethe/poros/blob/b11328fed58ba340ef70e567e3d2a1eb720701a1/README_ja.md#L7) |\n\n**Investigated.** Missing asset or incomplete demo sequence. Both Markdown paths resolve at the reviewed head, and extracted frames show the file in Finder.\n\n**Not checked.** The demo was inspected as a rendered asset. Live playback on GitHub and native receipt hashes were not checked.\n\n<!-- plan-review head=b11328fed58ba340ef70e567e3d2a1eb720701a1 -->\n",
+  "created_at": "2026-12-18T14:00:28Z",
+  "updated_at": "2026-12-18T14:00:28Z",
+  "provider": {
+    "author_association": "OWNER"
+  }
+}

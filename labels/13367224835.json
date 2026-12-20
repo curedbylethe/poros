@@ -1,0 +1,12 @@
+{
+  "format_version": 1,
+  "kind": "label",
+  "id": "13367224835",
+  "node_id": "LA_kwDOWJL-FM8AAAADHL-qAw",
+  "url": "https://api.github.com/repos/curedbylethe/poros/labels/help%20wanted",
+  "name": "help wanted",
+  "description": "Extra attention is needed",
+  "color": "008672",
+  "default": true,
+  "archived": null
+}

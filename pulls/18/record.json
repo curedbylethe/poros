@@ -1,0 +1,54 @@
+{
+  "format_version": 1,
+  "kind": "pull_request",
+  "id": "5900336685",
+  "node_id": "PR_kwDOWJL-FM8AAAABX6_-LQ",
+  "number": 18,
+  "url": "https://github.com/curedbylethe/poros/pull/18",
+  "title": "Add Yazi integration install and doctor commands",
+  "body": "## Summary\n\n- Add `poros integration install yazi` to install the bundled adapter without overwriting an existing plugin or keymap. Print the Yank and Put bindings for manual merge.\n- Add `poros integration doctor yazi` to check plugin integrity, inherited PATH, the tested Yazi version, and common keymap conflicts.\n- Document both commands and cover them in the Yazi integration check.\n\n## Verification\n\n- Swift build and 34 tests passed.\n- Signed release build, installer checks, and CLI smoke tests passed.\n- Signed rebuild and Yazi 26.9.1 PTY suite passed after review fixes.\n- Independent review confirmed the HOME fallback and warnings for append-only bindings that Yazi defaults can shadow. No blocking findings remained.\n",
+  "state": "closed",
+  "draft": false,
+  "author": {
+    "id": "106576103",
+    "login": "curedbylethe",
+    "type": "User",
+    "node_id": "U_kgDOBlo45w"
+  },
+  "assignees": [],
+  "requested_reviewers": [],
+  "requested_teams": [],
+  "label_ids": [],
+  "milestone_id": null,
+  "locked": false,
+  "active_lock_reason": null,
+  "created_at": "2026-12-18T03:49:15Z",
+  "updated_at": "2026-12-18T14:06:42Z",
+  "closed_at": "2026-12-18T14:06:42Z",
+  "merged_at": "2026-12-18T14:06:42Z",
+  "merge_commit_sha": null,
+  "base": {
+    "ref": "main",
+    "sha": "ec4806bfa42766a4319a2296613f5af947eb9fad",
+    "label": "curedbylethe:main",
+    "repo": {
+      "id": "1486028308",
+      "full_name": "curedbylethe/poros",
+      "private": false
+    }
+  },
+  "head": {
+    "ref": "feat/yazi-integration-commands",
+    "sha": "4f32b320679dd9a814bc37de32968fd148045dbb",
+    "label": "curedbylethe:feat/yazi-integration-commands",
+    "repo": {
+      "id": "1486028308",
+      "full_name": "curedbylethe/poros",
+      "private": false
+    }
+  },
+  "provider": {
+    "issue_id": "7093950947",
+    "author_association": "OWNER"
+  }
+}

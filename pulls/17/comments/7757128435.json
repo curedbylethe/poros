@@ -1,0 +1,24 @@
+{
+  "format_version": 1,
+  "kind": "issue_comment",
+  "id": "7757128435",
+  "node_id": "IC_kwDOWJL-FM8AAAABzlxi8w",
+  "url": "https://github.com/curedbylethe/poros/pull/17#issuecomment-7757128435",
+  "parent": {
+    "kind": "pull_request",
+    "number": 17,
+    "id": "5856244901"
+  },
+  "author": {
+    "id": "106576103",
+    "login": "curedbylethe",
+    "type": "User",
+    "node_id": "U_kgDOBlo45w"
+  },
+  "body": "## Review response\n\n[Review](https://github.com/curedbylethe/poros/pull/17#pullrequestreview-6363743455)\n\nReviewed head [`86cee54f58eeaaba322e816711211f13c23c9e8e`](https://github.com/curedbylethe/poros/commit/86cee54f58eeaaba322e816711211f13c23c9e8e)\n\nNew head [`4fc0d571fbfde2e6c0e984ed2232133d2da8c436`](https://github.com/curedbylethe/poros/commit/4fc0d571fbfde2e6c0e984ed2232133d2da8c436)\n\n`86cee54..4fc0d57` adds three commits.\n\nFixed all six findings. No blocking findings remain from this review.\n\n1. **Grouped destination preflight** — [`7a927c0`](https://github.com/curedbylethe/poros/commit/7a927c098069540394a3b1db4c4c8f36e42962da) checks availability before staging. The final exclusive rename still protects against races. [Put.swift](https://github.com/curedbylethe/poros/blob/4fc0d571fbfde2e6c0e984ed2232133d2da8c436/Sources/PorosCore/Put.swift#L111)\n2. **Filesystem diagnostics** — [`7a927c0`](https://github.com/curedbylethe/poros/commit/7a927c098069540394a3b1db4c4c8f36e42962da) reports the OS error while preserving the existing exit codes. [Put.swift](https://github.com/curedbylethe/poros/blob/4fc0d571fbfde2e6c0e984ed2232133d2da8c436/Sources/PorosCore/Put.swift#L96)\n3. **Option diagnostics and help** — [`7a927c0`](https://github.com/curedbylethe/poros/commit/7a927c098069540394a3b1db4c4c8f36e42962da) reports missing, duplicate, and invalid values and documents the single directory name requirement. [main.swift](https://github.com/curedbylethe/poros/blob/4fc0d571fbfde2e6c0e984ed2232133d2da8c436/Sources/poros/main.swift#L11)\n4. **Options consumed as values** — [`7a927c0`](https://github.com/curedbylethe/poros/commit/7a927c098069540394a3b1db4c4c8f36e42962da) rejects known Put options as values for `--as-dir` and `--to`. [main.swift](https://github.com/curedbylethe/poros/blob/4fc0d571fbfde2e6c0e984ed2232133d2da8c436/Sources/poros/main.swift#L114)\n5. **Regression coverage** — [`7a927c0`](https://github.com/curedbylethe/poros/commit/7a927c098069540394a3b1db4c4c8f36e42962da) tests grouped permissions, ACLs, quarantine, preflight and cleanup in Swift, and checks diagnostics in CLI smoke. [PorosTests.swift](https://github.com/curedbylethe/poros/blob/4fc0d571fbfde2e6c0e984ed2232133d2da8c436/Tests/PorosCoreTests/PorosTests.swift#L115) · [SpoolTests.swift](https://github.com/curedbylethe/poros/blob/4fc0d571fbfde2e6c0e984ed2232133d2da8c436/Tests/PorosCoreTests/SpoolTests.swift#L165) · [smoke.py](https://github.com/curedbylethe/poros/blob/4fc0d571fbfde2e6c0e984ed2232133d2da8c436/verification/smoke.py#L93)\n6. **Shell completions** — [`04252a3`](https://github.com/curedbylethe/poros/commit/04252a3a883541a9d4b543802487b4e5b8453554) adds the flag in Bash, Zsh, and Fish. [poros.bash](https://github.com/curedbylethe/poros/blob/4fc0d571fbfde2e6c0e984ed2232133d2da8c436/examples/completions/poros.bash#L8) · [_poros](https://github.com/curedbylethe/poros/blob/4fc0d571fbfde2e6c0e984ed2232133d2da8c436/examples/completions/_poros#L14) · [poros.fish](https://github.com/curedbylethe/poros/blob/4fc0d571fbfde2e6c0e984ed2232133d2da8c436/examples/completions/poros.fish#L7)\n\nVerified at `4fc0d57` with `swift build`, `swift test`, `./build.sh`, `zsh verification/install.zsh`, `python3 verification/smoke.py`, and `python3 verification/yazi.py`. Bash and Zsh also passed syntax and targeted completion checks. Fish was unavailable. Disk-full and read-only mounts were not simulated.\n\nReady for re-review at `4fc0d57`.\n\n<!-- review-response to=https://github.com/curedbylethe/poros/pull/17#pullrequestreview-6363743455 head=4fc0d571fbfde2e6c0e984ed2232133d2da8c436 -->\n",
+  "created_at": "2026-12-16T02:35:41Z",
+  "updated_at": "2026-12-16T02:35:41Z",
+  "provider": {
+    "author_association": "OWNER"
+  }
+}

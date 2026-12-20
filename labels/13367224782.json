@@ -1,0 +1,12 @@
+{
+  "format_version": 1,
+  "kind": "label",
+  "id": "13367224782",
+  "node_id": "LA_kwDOWJL-FM8AAAADHL-pzg",
+  "url": "https://api.github.com/repos/curedbylethe/poros/labels/accessibility",
+  "name": "accessibility",
+  "description": "Barrier affecting people with disabilities",
+  "color": "f143ab",
+  "default": true,
+  "archived": null
+}

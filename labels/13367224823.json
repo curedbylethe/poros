@@ -1,0 +1,12 @@
+{
+  "format_version": 1,
+  "kind": "label",
+  "id": "13367224823",
+  "node_id": "LA_kwDOWJL-FM8AAAADHL-p9w",
+  "url": "https://api.github.com/repos/curedbylethe/poros/labels/enhancement",
+  "name": "enhancement",
+  "description": "New feature or request",
+  "color": "a2eeef",
+  "default": true,
+  "archived": null
+}

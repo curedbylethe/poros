@@ -1,0 +1,54 @@
+{
+  "format_version": 1,
+  "kind": "pull_request",
+  "id": "5830708984",
+  "node_id": "PR_kwDOWJL-FM8AAAABW4mO-A",
+  "number": 7,
+  "url": "https://github.com/curedbylethe/poros/pull/7",
+  "title": "Migrate Poros to CLI-owned APFS snapshot staging (Protocol v3)",
+  "body": "Stacked on #6 (`feat/terminal-install`).\n\n## Summary\n\nMigrates Poros from original-path IPC admission to Candidate E: **CLI-owned APFS snapshot staging** (Protocol v3), based on `verification/spool-probe/` and recorded evidence in `verification/decision-record.md`.\n\n### Key changes\n\n- **Production staging layer (`Sources/PorosCore/Spool.swift`)**\n  - Opens and validates regular local files (`O_RDONLY | O_NONBLOCK | O_CLOEXEC`, `S_IFREG`, `MNT_LOCAL`) before creating spool directories or contacting/launching the GUI, with a `10 s` open timeout (`openSourceWithTimeout`) to avoid indefinite hangs on unattended TCC prompts.\n  - Stages batches under `$DARWIN_USER_TEMP_DIR/poros/spool/staging/<batch-uuid>/` via `fclonefileat` (`CLONE_NOFOLLOW | CLONE_NOOWNERCOPY | CLONE_NOFOLLOW_ANY | CLONE_RESOLVE_BENEATH`, omitting `CLONE_ACL`), with bounded descriptor-based copying (up to `128 MiB`) **only** on `EXDEV`, `ENOTSUP`, or `EOPNOTSUPP`.\n  - Hardens staged objects to `0o400` (`nlink == 1`), clears immutable/append BSD flags via `fchflags`, strips ACLs, `com.apple.ResourceFork`, and custom xattrs, and preserves `com.apple.quarantine`. Closes all source descriptors before IPC or exit.\n- **Protocol v3 & socket (`Sources/PorosCore/Protocol.swift`, `Sources/PorosCore/Socket.swift`)**\n  - Replaces original caller paths on IPC with `StagedRef` (`{objectId, filename, size, method}`) and `ListedItem` (`{id, name, size, method}`).\n  - Rejects incompatible v2/v3 peers with exit `6` without restarting the running service.\n- **Snapshot shelf lifecycle (`Sources/PorosCore/Shelf.swift`)**\n  - Off-main descriptor-relative verification (`verifyStagedObject`) and atomic `renameat` batch admission with rollback and post-move re-verification.\n  - Separates logical removal (`remove`, `clear`, `>20` eviction) from physical deletion using explicit `active` and `retired` states, `30 s` post-drag/retirement grace (`activeDrags == 0`), active-drag pinning, `1 GiB` logical-byte quota (`active + retired`), startup recovery under the lifetime lock, orphan sweeping, and immediate session cleanup on normal quit.\n- **CLI, GUI, & Yazi (`Sources/poros/main.swift`, `Sources/QuickDrop/main.swift`, `Info.plist`, `examples/yazi/poros.yazi/main.lua`)**\n  - `poros list` prints a JSON array of staged filenames; `poros list --json` outputs `[{\"id\", \"name\", \"size\", \"method\"}]` without exposing temporary spool paths or original paths.\n  - Re-adding a previously staged path creates a fresh snapshot with a new UUID; directory staging is deferred (rejected with exit `7`).\n  - Wires `MiniDragSource` and `ClipTableView` `NSDraggingSource` callbacks into `Shelf.beginDrag`/`endDrag`, runs a 1 s GC timer, and deletes session objects on `applicationWillTerminate`.\n\n## Verification\n\n### Automated checks (macOS 27.0.1 arm64, Swift 6.4.2, ad-hoc signed `build/Poros.app`, zero entitlements)\n- `swift test`: **25/25 passed** (16 `PorosTests` + 9 `SpoolTests`).\n- `CODESIGN_IDENTITY=- ./build.sh` + `codesign --verify --strict --deep build/Poros.app`: passed with zero entitlements.\n- `zsh verification/install.zsh`: passed (`Installation checks passed`).\n- `python3 verification/smoke.py`: passed (`CLI smoke passed`).\n- `python3 verification/yazi.py` (recorder, `--live`, `--denied`, `--limit` against Yazi 26.9.1): all 4 modes passed.\n- `NSPasteboard.general.changeCount` remained unchanged (`588`) before and after tests.\n- `python3 verification/benchmark-spool.py`:\n  - Cold-start 1 MiB (`n=3` median): `311.759 ms` (min `254.331 ms`; `spool-probe` baseline `263.185 ms`).\n  - Warm `add` (`4 KiB` / `1 MiB` / `10 MiB` / `100 MiB` medians): `19.002` / `20.388` / `22.442` / `23.239 ms`; batch `20 x 1 MiB` median `36.812 ms`.\n  - GUI RSS (`idle` / `20 x 1 MiB`): `63,984 KiB` / `66,336 KiB`; CLI peak RSS (`100 MiB` clone): `8,830,976 B`.\n  - Cross-volume `EXDEV` 10 MiB copy (`n=5` median): `31.340 ms`.\n  - Disposable `~/Desktop`, `~/Documents`, and `~/Downloads` fixtures staged via `clone` with `0o400`, `nlink=1`, exact SHA-256 parity, FDA off, and zero GUI folder grants.\n\n### Remaining release limitations\n- **Human Appendix B native drag verification deferred:** Detailed interactive receiver filename, byte count, and SHA-256 hash capture across `verification/receiver.html`, Safari, Finder, and Mail drafts (including `Esc` cancel and `10 s` delayed reads with FDA off) was deferred by maintainer instruction and remains pending before public release claims.\n- **Same-UID threat boundary:** Private `0700`/`0600` permissions isolate other macOS accounts only; same-account processes remain unauthenticated under ad-hoc signing.\n- **Deferred scope:** Directory staging, remote volumes, persistent collections, and public binary distribution remain unsupported/unauthorized.\n",
+  "state": "closed",
+  "draft": false,
+  "author": {
+    "id": "106576103",
+    "login": "curedbylethe",
+    "type": "User",
+    "node_id": "U_kgDOBlo45w"
+  },
+  "assignees": [],
+  "requested_reviewers": [],
+  "requested_teams": [],
+  "label_ids": [],
+  "milestone_id": null,
+  "locked": false,
+  "active_lock_reason": null,
+  "created_at": "2026-12-14T21:11:54Z",
+  "updated_at": "2026-12-14T23:17:04Z",
+  "closed_at": "2026-12-14T23:17:04Z",
+  "merged_at": "2026-12-14T23:17:04Z",
+  "merge_commit_sha": null,
+  "base": {
+    "ref": "feat/terminal-install",
+    "sha": "ceae08cce7076440fa0f36c6b481193644654870",
+    "label": "curedbylethe:feat/terminal-install",
+    "repo": {
+      "id": "1486028308",
+      "full_name": "curedbylethe/poros",
+      "private": false
+    }
+  },
+  "head": {
+    "ref": "feat/snapshot-staging",
+    "sha": "1771149cd428b46f6b003b3bef3263374e579ff9",
+    "label": "curedbylethe:feat/snapshot-staging",
+    "repo": {
+      "id": "1486028308",
+      "full_name": "curedbylethe/poros",
+      "private": false
+    }
+  },
+  "provider": {
+    "issue_id": "7011492661",
+    "author_association": "OWNER"
+  }
+}

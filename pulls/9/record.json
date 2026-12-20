@@ -1,0 +1,54 @@
+{
+  "format_version": 1,
+  "kind": "pull_request",
+  "id": "5843669459",
+  "node_id": "PR_kwDOWJL-FM8AAAABXE9R0w",
+  "number": 9,
+  "url": "https://github.com/curedbylethe/poros/pull/9",
+  "title": "Redesign Poros GUI with Oblique Cut identity",
+  "body": "## Summary\n\nRedesigns the Poros GUI around the Oblique Cut identity and interface specification, using native AppKit views with no new dependencies.\n\n- Refines the editable 280 x 280 vector master `Resources/ObliqueCut.svg` and generates native CoreGraphics geometry, the app icon, and the menu-bar template at build time. No runtime SVG or web renderer is used.\n- Replaces the SwiftUI tray and mini window with a 235 pt mini handle and 320 pt transfer manifest using light and dark palettes, 20 capacity segments, stable-ID selection, row remove and CLEAR actions, accessible controls, visible focus, and copy-only drag for all items or selected rows.\n- Preserves PorosCore, Protocol v3, the CLI, snapshot lifecycle, drag pinning and retention, same-UID boundaries, panel visibility behavior, and menu actions.\n- Documents deviations and pending manual checks in `verification/GUI-REDESIGN.md`.\n\n## Verification\n\n- `swift build`, `swift test` (25/25), `CODESIGN_IDENTITY=- ./build.sh`, and `codesign --verify --strict --deep build/Poros.app` pass.\n- `zsh verification/install.zsh`, `python3 verification/smoke.py`, and `python3 verification/yazi.py` with default, `--live`, `--denied`, and `--limit` pass.\n- `python3 verification/benchmark-spool.py` passes: idle GUI RSS 62,240 KB versus 64,256 KB baseline; cold start median 252.043 ms versus 319.495 ms; warm 100 MiB median 18.879 ms versus 19.501 ms.\n- Independent review found two blocking accessibility and focus issues plus five non-blocking fixes. All were fixed in `76517f9` and re-review returned Ship with 0 blocking findings. Two non-blocking follow-ups remain: GUI test coverage and pre-existing Japanese menu strings.\n\n## Known limits\n\n- Manual drag receipt, cancellation, and delayed reads (Appendix B), real VoiceOver speech, multi-monitor and full-screen behavior, display screenshots at 1x and Retina, and independent Chinese-reader legibility validation remain pending.\n- Same-UID processes remain unauthenticated under ad-hoc signing; directory staging and unsupported volumes remain rejected as before.\n",
+  "state": "closed",
+  "draft": false,
+  "author": {
+    "id": "106576103",
+    "login": "curedbylethe",
+    "type": "User",
+    "node_id": "U_kgDOBlo45w"
+  },
+  "assignees": [],
+  "requested_reviewers": [],
+  "requested_teams": [],
+  "label_ids": [],
+  "milestone_id": null,
+  "locked": false,
+  "active_lock_reason": null,
+  "created_at": "2026-12-15T12:54:29Z",
+  "updated_at": "2026-12-15T14:15:29Z",
+  "closed_at": "2026-12-15T14:15:29Z",
+  "merged_at": "2026-12-15T14:15:29Z",
+  "merge_commit_sha": null,
+  "base": {
+    "ref": "main",
+    "sha": "1844e45fd0c4b2e65991defd91d3a5738192c5fe",
+    "label": "curedbylethe:main",
+    "repo": {
+      "id": "1486028308",
+      "full_name": "curedbylethe/poros",
+      "private": false
+    }
+  },
+  "head": {
+    "ref": "feat/gui-redesign",
+    "sha": "62c96c907a0027f863b4c3c3f9cbf769192e906e",
+    "label": "curedbylethe:feat/gui-redesign",
+    "repo": {
+      "id": "1486028308",
+      "full_name": "curedbylethe/poros",
+      "private": false
+    }
+  },
+  "provider": {
+    "issue_id": "7026897289",
+    "author_association": "OWNER"
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "format_version": 1,
+  "kind": "pull_request",
+  "id": "5845855825",
+  "node_id": "PR_kwDOWJL-FM8AAAABXHCuUQ",
+  "number": 10,
+  "url": "https://github.com/curedbylethe/poros/pull/10",
+  "title": "fix: cap portal list height at five rows",
+  "body": "## Goal\n\nKeep the portal list compact as items are added.\n\n## What changed\n\nThe manifest grows through five rows, then uses its existing scroll view to show additional items.\n\n## Verification\n\n- `swift build --disable-sandbox` passed.\n- `swift test --disable-sandbox --skip-build` passed all 30 tests after rebuilding the test bundles.\n- `./build.sh`, `zsh verification/install.zsh`, and `python3 verification/smoke.py` passed.\n\n## Acceptance criteria\n\n- [x] Rows one through five each increase the viewport height.\n- [x] Row six leaves the viewport height unchanged and remains reachable by scrolling.\n\n## Follow-ups\n\nIndependent review is pending.\n",
+  "state": "closed",
+  "draft": false,
+  "author": {
+    "id": "106576103",
+    "login": "curedbylethe",
+    "type": "User",
+    "node_id": "U_kgDOBlo45w"
+  },
+  "assignees": [],
+  "requested_reviewers": [],
+  "requested_teams": [],
+  "label_ids": [],
+  "milestone_id": null,
+  "locked": false,
+  "active_lock_reason": null,
+  "created_at": "2026-12-15T14:52:59Z",
+  "updated_at": "2026-12-15T15:16:32Z",
+  "closed_at": "2026-12-15T15:16:32Z",
+  "merged_at": "2026-12-15T15:16:32Z",
+  "merge_commit_sha": null,
+  "base": {
+    "ref": "main",
+    "sha": "0acfb52e8a65f08267fed8fffa16ad59c6764021",
+    "label": "curedbylethe:main",
+    "repo": {
+      "id": "1486028308",
+      "full_name": "curedbylethe/poros",
+      "private": false
+    }
+  },
+  "head": {
+    "ref": "fix/cap-portal-list-height",
+    "sha": "9c22a62034409e001ce4062e0abe4f07a8bd2450",
+    "label": "curedbylethe:fix/cap-portal-list-height",
+    "repo": {
+      "id": "1486028308",
+      "full_name": "curedbylethe/poros",
+      "private": false
+    }
+  },
+  "provider": {
+    "issue_id": "7029474345",
+    "author_association": "OWNER"
+  }
+}

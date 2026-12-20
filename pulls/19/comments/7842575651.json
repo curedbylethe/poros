@@ -1,0 +1,24 @@
+{
+  "format_version": 1,
+  "kind": "issue_comment",
+  "id": "7842575651",
+  "node_id": "IC_kwDOWJL-FM8AAAAB03Q1Iw",
+  "url": "https://github.com/curedbylethe/poros/pull/19#issuecomment-7842575651",
+  "parent": {
+    "kind": "pull_request",
+    "number": 19,
+    "id": "5900693701"
+  },
+  "author": {
+    "id": "106576103",
+    "login": "curedbylethe",
+    "type": "User",
+    "node_id": "U_kgDOBlo45w"
+  },
+  "body": "## Plan review\n\nReviewed head [`8bf996114d676bda2e297d4efe470e244e883329`](https://github.com/curedbylethe/poros/commit/8bf996114d676bda2e297d4efe470e244e883329).\nBase `feat/yazi-integration-commands`, merge base [`4f32b320679dd9a814bc37de32968fd148045dbb`](https://github.com/curedbylethe/poros/commit/4f32b320679dd9a814bc37de32968fd148045dbb).\nFindings refer to the reviewed head. Fixes land in commits on top of it.\n\nThis change organizes the documentation around first-time users, integration authors, and contributors. It adds a first-transfer walkthrough and dedicated reference pages.\n\n**Verdict.** Fix the tutorial cleanup before merging. One blocking finding. [macOS CI](https://github.com/curedbylethe/poros/actions/runs/50224227415) passed for the reviewed head.\n\n## Claims\n\n| Origin | Claim | Verdict | Evidence |\n| --- | --- | --- | --- |\n| PR summary | Reorganize documentation around first-time users, integration authors, and contributors with one owning document per topic. | Partly met | The README links the audience guides. The first-transfer cleanup still clears existing user entries. [README.md](https://github.com/curedbylethe/poros/blob/8bf996114d676bda2e297d4efe470e244e883329/README.md#L44) · [README.md](https://github.com/curedbylethe/poros/blob/8bf996114d676bda2e297d4efe470e244e883329/README.md#L54) |\n| PR summary | Update `README_ja.md`, `examples/yazi/README.md`, `verification/README.md`, `llms.txt`, `AGENTS.md`, and `CLAUDE.md` to match the current Protocol v4 / AppKit-only implementation and fix stale links. | Partly met | The named files are updated and 76 relative file targets resolve. The Japanese walkthrough also clears the entire shelf. Heading anchors and the complete advisory prose check were not rerun. [README_ja.md](https://github.com/curedbylethe/poros/blob/8bf996114d676bda2e297d4efe470e244e883329/README_ja.md#L44) · [docs/architecture.md](https://github.com/curedbylethe/poros/blob/8bf996114d676bda2e297d4efe470e244e883329/docs/architecture.md#L43) |\n| Release decision | Merge with the v1.0.2 tag. | Pending release | The installed Homebrew 1.0.1 CLI returned exit `2` for `put`. The release plan resolves the mismatch once the Homebrew formula serves v1.0.2 with Put. |\n\n**Investigated.** Occupied shelf during tutorial cleanup. The implementation retires all entries on clear, including pre-existing entries, and unlinks staged objects on quit.\n\n## Findings\n\n1. **[blocking] Tutorial cleanup discards existing shelf entries.** If the reader starts with a staged snapshot, the walkthrough’s `poros clear` retires that snapshot along with the sample. `poros quit` then deletes the staged objects. The shell walkthrough also clears the whole shelf after its single-item removal example. Remove only the entries created by the walkthrough by UUID and omit global clear and quit from routine cleanup. Source inspection confirms the effect. The review did not run cleanup against an occupied shelf. [English walkthrough](https://github.com/curedbylethe/poros/blob/8bf996114d676bda2e297d4efe470e244e883329/README.md#L44) · [Japanese walkthrough](https://github.com/curedbylethe/poros/blob/8bf996114d676bda2e297d4efe470e244e883329/README_ja.md#L44) · [Shell walkthrough](https://github.com/curedbylethe/poros/blob/8bf996114d676bda2e297d4efe470e244e883329/docs/integrations.md#L30) · [Shelf clear](https://github.com/curedbylethe/poros/blob/8bf996114d676bda2e297d4efe470e244e883329/Sources/PorosCore/Shelf.swift#L252) · [Shutdown cleanup](https://github.com/curedbylethe/poros/blob/8bf996114d676bda2e297d4efe470e244e883329/Sources/PorosCore/Shelf.swift#L221)\n\n**Not checked.** The walkthrough was traced without clearing a live shelf. The v1.0.2 Homebrew install, heading anchors, and advisory prose checks were not independently verified.\n\n<!-- plan-review head=8bf996114d676bda2e297d4efe470e244e883329 -->\n",
+  "created_at": "2026-12-18T14:00:21Z",
+  "updated_at": "2026-12-18T14:00:21Z",
+  "provider": {
+    "author_association": "OWNER"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "format_version": 1,
+  "kind": "issue_comment",
+  "id": "7737638347",
+  "node_id": "IC_kwDOWJL-FM8AAAABzTL9yw",
+  "url": "https://github.com/curedbylethe/poros/pull/9#issuecomment-7737638347",
+  "parent": {
+    "kind": "pull_request",
+    "number": 9,
+    "id": "5843669459"
+  },
+  "author": {
+    "id": "106576103",
+    "login": "curedbylethe",
+    "type": "User",
+    "node_id": "U_kgDOBlo45w"
+  },
+  "body": "## Review response\n\n- Review: [PR #9 plan review](https://github.com/curedbylethe/poros/pull/9#pullrequestreview-6352402720)\n- Reviewed head: [d20ecc4a13af3f24c604ad6eaa89e9539047f84d](https://github.com/curedbylethe/poros/commit/d20ecc4a13af3f24c604ad6eaa89e9539047f84d)\n- New head: [62c96c907a0027f863b4c3c3f9cbf769192e906e](https://github.com/curedbylethe/poros/commit/62c96c907a0027f863b4c3c3f9cbf769192e906e), `d20ecc4a13af3f24c604ad6eaa89e9539047f84d..62c96c907a0027f863b4c3c3f9cbf769192e906e` (2 commits)\n\nOutcome: 1 finding fixed, 0 already fixed, 0 not reproducible, 0 disagreed, 0 deferred; no blocking findings remain open.\n\n| Finding | Status | Change |\n|---|---|---|\n| 3. The no-selection keyboard focus outline is still invisible | Fixed in [60ab7ae](https://github.com/curedbylethe/poros/commit/60ab7ae) | The outline now draws in a hit-test-transparent overlay above the scroll view and only when the table has keyboard focus with no selection. Added an offscreen focused-versus-unfocused render check for a populated manifest. [Outline](https://github.com/curedbylethe/poros/blob/62c96c907a0027f863b4c3c3f9cbf769192e906e/Sources/QuickDrop/ManifestView.swift#L252-L266) · [Visibility update](https://github.com/curedbylethe/poros/blob/62c96c907a0027f863b4c3c3f9cbf769192e906e/Sources/QuickDrop/ManifestView.swift#L485-L486) · [Render test](https://github.com/curedbylethe/poros/blob/62c96c907a0027f863b4c3c3f9cbf769192e906e/Tests/PorosGUITests/ManifestFocusRenderTests.swift#L77-L108) |\n\nVerified at 62c96c9: `swift build`, `swift test` (30 PorosCoreTests and 1 PorosGUITests passed), `CODESIGN_IDENTITY=- ./build.sh`, `codesign --verify --strict --deep build/Poros.app`, `zsh verification/install.zsh`, `python3 verification/smoke.py` and `git diff --check` all passed. `python3 verification/yazi.py`, benchmarks, native drop receipt checks, physical display checks and VoiceOver checks were not run.\n\nReady for re-review at 62c96c907a0027f863b4c3c3f9cbf769192e906e.\n\n<!-- review-response to=https://github.com/curedbylethe/poros/pull/9#pullrequestreview-6352402720 head=62c96c907a0027f863b4c3c3f9cbf769192e906e -->\n",
+  "created_at": "2026-12-15T14:06:04Z",
+  "updated_at": "2026-12-15T14:06:04Z",
+  "provider": {
+    "author_association": "OWNER"
+  }
+}

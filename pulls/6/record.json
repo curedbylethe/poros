@@ -1,0 +1,54 @@
+{
+  "format_version": 1,
+  "kind": "pull_request",
+  "id": "5805654075",
+  "node_id": "PR_kwDOWJL-FM8AAAABWgtAOw",
+  "number": 6,
+  "url": "https://github.com/curedbylethe/poros/pull/6",
+  "title": "Install a matched Poros.app and stage files directly from Yazi",
+  "body": "## Scope\nPackage the CLI inside Poros.app, sign nested code first and verify the peer executable and bundle. Add explicit local install, upgrade and removal. Replace the clipboard helper with a native Yazi argv adapter. Add static completions and shell and Helix guidance. Keep protocol v2, session state and native drag behavior unchanged.\n\n## Local verification\nmacOS 27.0.1 arm64, ad-hoc signing. Swift build, 15 tests, release build, strict signature checks, CLI smoke and disposable installation passed. Tested relocation, link conflicts, cold and warm starts, running upgrade refusal and an incompatible protocol fixture. Local independent review passed after a trailing-newline link regression fix.\n\nYazi 26.9.1 passed recorder and installed PTY checks including hover, unusual names, denied and over-limit batches, conflicting service and clear confirmation. Clipboard change count stayed constant during repeat smoke and Yazi checks. Bash and Zsh completion probes passed.\n\n## Remaining gates\nDisposable local prototype only. Bundle checks do not authenticate code. No FDA-off native receipt evidence. Clean account, focus, remote and virtual Yazi views, Fish, interactive Helix and development signing remain unverified. No distribution or permission changes.\n\nRelated to #3, #1 and #2. Keep all open.\n",
+  "state": "closed",
+  "draft": false,
+  "author": {
+    "id": "106576103",
+    "login": "curedbylethe",
+    "type": "User",
+    "node_id": "U_kgDOBlo45w"
+  },
+  "assignees": [],
+  "requested_reviewers": [],
+  "requested_teams": [],
+  "label_ids": [],
+  "milestone_id": null,
+  "locked": false,
+  "active_lock_reason": null,
+  "created_at": "2026-12-13T14:15:19Z",
+  "updated_at": "2026-12-14T23:17:03Z",
+  "closed_at": "2026-12-14T23:17:03Z",
+  "merged_at": "2026-12-14T23:17:03Z",
+  "merge_commit_sha": null,
+  "base": {
+    "ref": "main",
+    "sha": "0a27c171d2038fed9f52885741b921cf3ca7ed54",
+    "label": "curedbylethe:main",
+    "repo": {
+      "id": "1486028308",
+      "full_name": "curedbylethe/poros",
+      "private": false
+    }
+  },
+  "head": {
+    "ref": "feat/terminal-install",
+    "sha": "ceae08cce7076440fa0f36c6b481193644654870",
+    "label": "curedbylethe:feat/terminal-install",
+    "repo": {
+      "id": "1486028308",
+      "full_name": "curedbylethe/poros",
+      "private": false
+    }
+  },
+  "provider": {
+    "issue_id": "6981628979",
+    "author_association": "OWNER"
+  }
+}

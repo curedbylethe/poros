@@ -1,0 +1,12 @@
+{
+  "format_version": 1,
+  "kind": "label",
+  "id": "13367224851",
+  "node_id": "LA_kwDOWJL-FM8AAAADHL-qEw",
+  "url": "https://api.github.com/repos/curedbylethe/poros/labels/good%20first%20issue",
+  "name": "good first issue",
+  "description": "Good for newcomers",
+  "color": "7057ff",
+  "default": true,
+  "archived": null
+}

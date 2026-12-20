@@ -1,0 +1,54 @@
+{
+  "format_version": 1,
+  "kind": "pull_request",
+  "id": "5805429118",
+  "node_id": "PR_kwDOWJL-FM8AAAABWgfRfg",
+  "number": 5,
+  "url": "https://github.com/curedbylethe/poros/pull/5",
+  "title": "Complete the Poros CLI and keep drag panels visible across Spaces",
+  "body": "## Summary\n\n- Add NUL-delimited input, show, hide, remove, status, JSON queries and stable session IDs. Preserve atomic batches and avoid replay after lost replies.\n- Harden startup, app selection, local socket handling and file identity checks. Reject nonlocal volumes and explain unavailable drag selections.\n- Keep both panels visible when switching Spaces and full-screen apps. Preserve row selection during reordering.\n- Add macOS CI, regression tests, a CLI smoke test and a local browser receiver for checking file hashes.\n\n## Verification\n\n- Swift build, 15 tests, ad-hoc app build and strict signature verification passed locally on macOS 27.0.1 arm64.\n- Live smoke test passed, including concurrent cold starts and atomic rejection of a denied file.\n- The reporter confirmed that Poros now follows the switch from cmux to Safari.\n\n## Remaining checks\n\nTerminal Full Disk Access was enabled. GUI consent was unknown. Receiver hashes with FDA disabled, protected locations and the full Stage Manager and display matrix remain unverified. Same-account processes can still manipulate the shelf. This is a local prototype.\n\nRelated to #1, #2 and #3. All three retain outstanding acceptance criteria.",
+  "state": "closed",
+  "draft": false,
+  "author": {
+    "id": "106576103",
+    "login": "curedbylethe",
+    "type": "User",
+    "node_id": "U_kgDOBlo45w"
+  },
+  "assignees": [],
+  "requested_reviewers": [],
+  "requested_teams": [],
+  "label_ids": [],
+  "milestone_id": null,
+  "locked": false,
+  "active_lock_reason": null,
+  "created_at": "2026-12-13T13:53:06Z",
+  "updated_at": "2026-12-13T13:55:43Z",
+  "closed_at": "2026-12-13T13:55:42Z",
+  "merged_at": "2026-12-13T13:55:42Z",
+  "merge_commit_sha": null,
+  "base": {
+    "ref": "main",
+    "sha": "d615156eeda0bb7d19c77fa2d141a543c67da21d",
+    "label": "curedbylethe:main",
+    "repo": {
+      "id": "1486028308",
+      "full_name": "curedbylethe/poros",
+      "private": false
+    }
+  },
+  "head": {
+    "ref": "foundation-hardening",
+    "sha": "d692d2bdae29180885ddb582ba04b34a46866955",
+    "label": "curedbylethe:foundation-hardening",
+    "repo": {
+      "id": "1486028308",
+      "full_name": "curedbylethe/poros",
+      "private": false
+    }
+  },
+  "provider": {
+    "issue_id": "6981355969",
+    "author_association": "OWNER"
+  }
+}

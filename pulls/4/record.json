@@ -1,0 +1,54 @@
+{
+  "format_version": 1,
+  "kind": "pull_request",
+  "id": "5804960164",
+  "node_id": "PR_kwDOWJL-FM8AAAABWgCppA",
+  "number": 4,
+  "url": "https://github.com/curedbylethe/poros/pull/4",
+  "title": "Drive the macOS file shelf from the Poros CLI",
+  "body": "## Summary\n- Replace clipboard polling with `poros add`, `list` and `clear`. Start the adjacent GUI on demand.\n- Validate batches before updating the in-memory shelf. Keep the existing AppKit drag sources.\n- Use a private Unix socket with peer UID checks, bounded messages and acknowledgments after commit.\n- Document installation, Yazi usage and manual verification.\n\n## Verification\n- `swift test` passed all six tests.\n- `./build.sh` and strict code signature verification passed with ad-hoc signing.\n- Live macOS checks covered concurrent cold starts with one GUI process, Unicode paths, directories, duplicate ordering and clearing without changing source contents.\n\n## Remaining checks\nVerify native drops into Mail, Teams and browsers with Full Disk Access disabled. Protected locations remain unverified. The GUI retains its unsandboxed configuration. Other processes under the same account can access or impersonate the service.\n\nRelated to #1, #2 and #3.",
+  "state": "closed",
+  "draft": false,
+  "author": {
+    "id": "106576103",
+    "login": "curedbylethe",
+    "type": "User",
+    "node_id": "U_kgDOBlo45w"
+  },
+  "assignees": [],
+  "requested_reviewers": [],
+  "requested_teams": [],
+  "label_ids": [],
+  "milestone_id": null,
+  "locked": false,
+  "active_lock_reason": null,
+  "created_at": "2026-12-13T13:04:53Z",
+  "updated_at": "2026-12-13T13:05:54Z",
+  "closed_at": "2026-12-13T13:05:54Z",
+  "merged_at": "2026-12-13T13:05:54Z",
+  "merge_commit_sha": null,
+  "base": {
+    "ref": "main",
+    "sha": "97bc3b4ba5a9ecb04d6052c7f1dad8543ca61022",
+    "label": "curedbylethe:main",
+    "repo": {
+      "id": "1486028308",
+      "full_name": "curedbylethe/poros",
+      "private": false
+    }
+  },
+  "head": {
+    "ref": "feat/cli-shelf",
+    "sha": "9a791f7c9b9899fd62982982f377d21cdfe250e6",
+    "label": "curedbylethe:feat/cli-shelf",
+    "repo": {
+      "id": "1486028308",
+      "full_name": "curedbylethe/poros",
+      "private": false
+    }
+  },
+  "provider": {
+    "issue_id": "6980783982",
+    "author_association": "OWNER"
+  }
+}

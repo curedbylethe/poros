@@ -1,0 +1,25 @@
+{
+  "format_version": 1,
+  "kind": "review",
+  "id": "6320386954",
+  "node_id": "PRR_kwDOWJL-FM8AAAABeLlzig",
+  "url": "https://github.com/curedbylethe/poros/pull/6#pullrequestreview-6320386954",
+  "parent": {
+    "kind": "pull_request",
+    "number": 6,
+    "id": "5805654075"
+  },
+  "author": {
+    "id": "106576103",
+    "login": "curedbylethe",
+    "type": "User",
+    "node_id": "U_kgDOBlo45w"
+  },
+  "body": "## Plan review\n\nReviewed head [7b34fd09368755b2d9936dc4cdfc6090bd51c48a](https://github.com/curedbylethe/poros/commit/7b34fd09368755b2d9936dc4cdfc6090bd51c48a)  \nBase `main` at merge base [0a27c171d2038fed9f52885741b921cf3ca7ed54](https://github.com/curedbylethe/poros/commit/0a27c171d2038fed9f52885741b921cf3ca7ed54)\n\nThe finding is anchored to the reviewed head. Any fix will land as a new commit on top of it.\n\n**What this change does**  \nPoros puts the CLI inside the signed GUI bundle. The installer manages the bundle and its PATH link. Yazi sends selected paths as separate CLI arguments.\n\n**Verdict**  \nFix finding 2 before merging. One blocking finding.\n\n| Acceptance criterion | Status | Evidence |\n| --- | --- | --- |\n| “Run `swift build`, `swift test`, `./build.sh` and relevant integration checks” and record results. Verify local subsets of clean-account installation and admission. Defer receiver and permission gates. | Partly met | The macOS CI job passed build, tests, release packaging, and signature verification. Independent `swift build`, `swift test` (15 tests), and the Yazi recorder test passed. The repository records GUI admission from an existing account. The installer can corrupt the installed pair as described below. [CI run](https://github.com/curedbylethe/poros/actions/runs/49120250902) · [Recorded integration checks](https://github.com/curedbylethe/poros/blob/7b34fd09368755b2d9936dc4cdfc6090bd51c48a/verification/README.md#L56-L66) |\n\n### Must fix\n\n2. **Overlapping installs remove the successful app** [blocking]. Start two installs against the same empty destination. Pause one after its empty-destination check and let the other finish. When the paused install resumes, its move puts the staged bundle inside the installed bundle. Creating the link then fails. Rollback moves the successful installation into the staging directory and cleanup deletes it. A disposable run reproduced exit 0 from the first install, exit 1 from the second, and a dangling PATH link. Process detection was stubbed to report a stopped app. Mixed installer actions were not tested. Lock the destination before checking it and hold the lock through install, upgrade, or uninstall. Add one overlap regression that asserts the successful app and link survive. [Installer](https://github.com/curedbylethe/poros/blob/7b34fd09368755b2d9936dc4cdfc6090bd51c48a/install.sh#L30-L62)\n\n### Since the previous review\n\n1. Fixed in 7b34fd0. The exact symlink comparison preserves trailing newlines, and the installer check covers that variant. [Link check](https://github.com/curedbylethe/poros/blob/7b34fd09368755b2d9936dc4cdfc6090bd51c48a/install.sh#L33-L36) · [Regression check](https://github.com/curedbylethe/poros/blob/7b34fd09368755b2d9936dc4cdfc6090bd51c48a/verification/install.zsh#L30-L33)\n\n**Not checked**  \nLive GUI admission and real process detection were outside this pass. The independent sequential install check stopped at `poros status` in the review environment. Clean-account setup, remote and virtual Yazi views, Fish, interactive Helix, focus, development signing, and FDA-off recipient reads remain unverified.\n\n<!-- plan-review head=7b34fd09368755b2d9936dc4cdfc6090bd51c48a -->\n",
+  "state": "COMMENTED",
+  "commit_id": "7b34fd09368755b2d9936dc4cdfc6090bd51c48a",
+  "submitted_at": "2026-12-13T14:33:10Z",
+  "provider": {
+    "author_association": "OWNER"
+  }
+}

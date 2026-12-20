@@ -1,0 +1,24 @@
+{
+  "format_version": 1,
+  "kind": "issue_comment",
+  "id": "7674605738",
+  "node_id": "IC_kwDOWJL-FM8AAAAByXEwqg",
+  "url": "https://github.com/curedbylethe/poros/pull/6#issuecomment-7674605738",
+  "parent": {
+    "kind": "pull_request",
+    "number": 6,
+    "id": "5805654075"
+  },
+  "author": {
+    "id": "106576103",
+    "login": "curedbylethe",
+    "type": "User",
+    "node_id": "U_kgDOBlo45w"
+  },
+  "body": "## Review response\n\n- Answers review: https://github.com/curedbylethe/poros/pull/6#pullrequestreview-6320386954\n- Reviewed head: [7b34fd0](https://github.com/curedbylethe/poros/commit/7b34fd09368755b2d9936dc4cdfc6090bd51c48a)\n- New head after this pass: [7b34fd0..ceae08c](https://github.com/curedbylethe/poros/compare/7b34fd09368755b2d9936dc4cdfc6090bd51c48a..ceae08cce7076440fa0f36c6b481193644654870), 1 commit\n\nOne finding fixed, one already fixed, none not reproducible, disagreed or deferred. No blocking finding remains open.\n\n| Finding | Status | Change |\n| --- | --- | --- |\n| 1. Exact symlink comparison preserves trailing newlines | Already fixed in 7b34fd0 | No new change. |\n| 2. Overlapping installs remove the successful app [blocking] | Fixed in [ceae08c](https://github.com/curedbylethe/poros/commit/ceae08cce7076440fa0f36c6b481193644654870) | The installer takes an atomic `mkdir` lock on the destination before the occupied check and holds it through install, upgrade and uninstall. An overlapping run now fails before staging and leaves the winner untouched. [Lock](https://github.com/curedbylethe/poros/blob/ceae08cce7076440fa0f36c6b481193644654870/install.sh#L18-L22) · [Regression](https://github.com/curedbylethe/poros/blob/ceae08cce7076440fa0f36c6b481193644654870/verification/install.zsh#L48-L71) |\n\nVerified at ceae08c:\n\n```\nswift build\nswift test          # 15 tests, 0 failures\n./build.sh\nzsh verification/install.zsh\n```\n\nLive GUI admission, Yazi, Fish, Helix and FDA-off receipts were not re-run; this pass changes only the installer lock and its check.\n\nReady for re-review at ceae08c.\n\n<!-- review-response to=https://github.com/curedbylethe/poros/pull/6#pullrequestreview-6320386954 head=ceae08cce7076440fa0f36c6b481193644654870 -->\n",
+  "created_at": "2026-12-13T15:01:59Z",
+  "updated_at": "2026-12-13T15:01:59Z",
+  "provider": {
+    "author_association": "OWNER"
+  }
+}

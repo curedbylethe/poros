@@ -1,0 +1,24 @@
+{
+  "format_version": 1,
+  "kind": "issue_comment",
+  "id": "7717119949",
+  "node_id": "IC_kwDOWJL-FM8AAAABy_nnzQ",
+  "url": "https://github.com/curedbylethe/poros/pull/7#issuecomment-7717119949",
+  "parent": {
+    "kind": "pull_request",
+    "number": 7,
+    "id": "5830708984"
+  },
+  "author": {
+    "id": "106576103",
+    "login": "curedbylethe",
+    "type": "User",
+    "node_id": "U_kgDOBlo45w"
+  },
+  "body": "## Plan review\n\nReviewed head: [1771149cd428b46f6b003b3bef3263374e579ff9](https://github.com/curedbylethe/poros/commit/1771149cd428b46f6b003b3bef3263374e579ff9)\nBase: `feat/terminal-install`, merge-base `ceae08cce7076440fa0f36c6b481193644654870`\n\nEvery finding is anchored to the reviewed head. Fixes land as new commits on top of it.\n\n### What this change does and verdict\n\nMigrates Poros to CLI-owned APFS snapshot staging with Protocol v3. The CLI stages source files under a private spool and sends filename-only staged references over the local Unix socket. The GUI shelf validates and admits entries atomically, pins active drags, enforces quotas and retention, and cleans spool leftovers.\n\nVerdict: **Ship.** 0 blocking findings.\n\n### Acceptance criteria\n\nNo plan directory or fast-lane note matches `feat/snapshot-staging`. PR #7 has no linked closing issue and its body defines no acceptance criteria, so no criteria matrix is quoted or invented. The review proceeded against the implementation and PR claims as requested.\n\n### Findings\n\nLooks good. Ship. No concrete correctness, safety, expected-load, missing-test, speed or lean failure was found after checking the protocol, socket, spool staging, shelf lifecycle, CLI, QuickDrop integration, tests, docs, and verification scripts.\n\nNot checked: did not run `zsh verification/install.zsh`, `python3 verification/smoke.py`, `python3 verification/yazi.py`, or `verification/benchmark-spool.py`; did not reproduce the claimed benchmark timings or RSS figures, or perform native drag receipt capture.\n\n<!-- plan-review head=1771149cd428b46f6b003b3bef3263374e579ff9 -->\n",
+  "created_at": "2026-12-14T23:14:58Z",
+  "updated_at": "2026-12-14T23:14:58Z",
+  "provider": {
+    "author_association": "OWNER"
+  }
+}

@@ -1,0 +1,126 @@
+{
+  "format_version": 1,
+  "producer": {
+    "name": "hypomnema",
+    "version": "v0.2.0-dev"
+  },
+  "origin": {
+    "provider": "github",
+    "instance": "github.com",
+    "repository_id": "1486028308",
+    "owner_id": "106576103",
+    "slug": "curedbylethe/poros",
+    "visibility": "public"
+  },
+  "api_version": "2026-03-10",
+  "access": {
+    "class": "authenticated",
+    "features": {
+      "has_issues": true,
+      "has_pull_requests": true
+    }
+  },
+  "run": {
+    "mode": "full",
+    "start": "2026-12-20T14:52:04Z",
+    "end": "2026-12-20T14:52:15Z",
+    "overlap_seconds": 300
+  },
+  "coverage": {
+    "issue_comments": {
+      "mode": "full",
+      "checkpoint": "2026-12-20T14:52:04Z",
+      "last_full": "2026-12-20T14:52:04Z",
+      "pages": 1,
+      "seen": 8,
+      "stored": 8,
+      "recovered_gaps": 0
+    },
+    "issues": {
+      "mode": "full",
+      "checkpoint": "2026-12-20T14:52:04Z",
+      "last_full": "2026-12-20T14:52:04Z",
+      "pages": 1,
+      "seen": 18,
+      "stored": 5,
+      "recovered_gaps": 0
+    },
+    "labels": {
+      "mode": "full",
+      "checkpoint": "2026-12-20T14:52:04Z",
+      "last_full": "2026-12-20T14:52:04Z",
+      "pages": 1,
+      "seen": 10,
+      "stored": 10,
+      "recovered_gaps": 0
+    },
+    "milestones": {
+      "mode": "full",
+      "checkpoint": "2026-12-20T14:52:04Z",
+      "last_full": "2026-12-20T14:52:04Z",
+      "pages": 1,
+      "seen": 0,
+      "stored": 0,
+      "recovered_gaps": 0
+    },
+    "patches": {
+      "mode": "excluded",
+      "stored": 0,
+      "recovered_gaps": 0,
+      "exclusion_reason": "metadata_only_profile"
+    },
+    "pulls": {
+      "mode": "full",
+      "checkpoint": "2026-12-20T14:52:04Z",
+      "last_full": "2026-12-20T14:52:04Z",
+      "pages": 1,
+      "seen": 13,
+      "stored": 13,
+      "recovered_gaps": 0
+    },
+    "review_comments": {
+      "mode": "full",
+      "checkpoint": "2026-12-20T14:52:04Z",
+      "last_full": "2026-12-20T14:52:04Z",
+      "pages": 1,
+      "seen": 0,
+      "stored": 0,
+      "recovered_gaps": 0
+    },
+    "reviews": {
+      "mode": "full",
+      "checkpoint": "2026-12-20T14:52:04Z",
+      "last_full": "2026-12-20T14:52:04Z",
+      "pages": 13,
+      "seen": 4,
+      "stored": 4,
+      "parents_scanned": 13,
+      "scanned_parent_numbers": [
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        14,
+        15,
+        17,
+        18,
+        19,
+        20
+      ],
+      "known_parents": 13,
+      "recovered_gaps": 0
+    }
+  },
+  "unconfirmed": [],
+  "limitations": [
+    "no_edit_backfill",
+    "no_thread_resolution",
+    "non_atomic_remote_scan"
+  ],
+  "markdown": {
+    "mode": "complete_transcript"
+  }
+}
