@@ -1,6 +1,6 @@
 # Poros
 
-[日本語](README_ja.md) · [MIT](LICENSE) · [Verification record](verification/README.md)
+[日本語](README_ja.md) · [简体中文](README_zh-CN.md) · [MIT](LICENSE) · [Verification record](verification/README.md)
 
 Poros stages local files from a macOS terminal into a floating shelf as copy-only point-in-time snapshots. Drag files out of the shelf into any app, or run `poros put` to copy them into a directory. Poros never monitors or changes the general clipboard.
 

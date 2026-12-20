@@ -1,6 +1,6 @@
 # Poros
 
-[English](README.md) · [MIT](LICENSE) · [検証記録](verification/README.md)
+[English](README.md) · [简体中文](README_zh-CN.md) · [MIT](LICENSE) · [検証記録](verification/README.md)
 
 ターミナルからローカルファイルをコピー専用の時点スナップショット（`NSDragOperation.copy`）として登録し、macOS のフローティングパネルから他アプリへドラッグしたり、`poros put` でディレクトリへコピーしたりできます。一般クリップボードの監視や変更は行いません。
 
