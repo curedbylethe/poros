@@ -4,6 +4,8 @@
 
 Poros stages local files from a macOS terminal into a floating shelf as copy-only point-in-time snapshots. Drag files out of the shelf into any app, or run `poros put` to copy them into a directory. Poros never monitors or changes the general clipboard.
 
+Poros began as a fork of [clip-scylf](https://github.com/hnsol/clip-scylf) by hann-solo. The [GitHub history archive](https://github.com/curedbylethe/poros/tree/forge-history) preserves issues and pull requests from the original Poros repository.
+
 ![Poros demo: select files in Yazi, stage them with ; y, reveal the floating shelf, and drag a staged file into Finder](docs/assets/poros-demo.gif)
 
 Use ordinary regular local files in a trusted single-user account. Other processes running as your user can list, copy, or modify the shelf. Leave Full Disk Access off; see the [verification record](verification/README.md) for native drag coverage.

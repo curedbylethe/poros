@@ -28,7 +28,7 @@ Read [Architecture and security model](architecture.md), the [verification recor
 - Never read, write, or poll the general clipboard (`NSPasteboard.general`), poll the filesystem for source paths, persist staged paths, or stage directories.
 - Keep the 20-entry active shelf limit.
 - Keep `examples/yazi/poros.yazi` a native `argv` adapter and never modify user configuration files during installation.
-- Retain the upstream MIT license in `LICENSE` and bundle it into `Poros.app/Contents/Resources/`.
+- Retain the MIT license from [clip-scylf](https://github.com/hnsol/clip-scylf) in `LICENSE` and bundle it into `Poros.app/Contents/Resources/`.
 
 ## Build and test workflow
 
