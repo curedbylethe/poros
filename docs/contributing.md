@@ -67,3 +67,21 @@ Automated tests do not verify interactive AppKit drag-and-drop receipt into exte
 
 - [Manual native verification](../verification/README.md#manual-native-verification) for the `verification/receiver.html`, Finder, Mail draft, `Esc` cancel, and `30 s` delayed-read drag checklist with Full Disk Access off.
 - [Unresolved manual GUI checks](../verification/GUI-REDESIGN.md#unresolved--pending-manual-checks) for Retina display capture, VoiceOver speech, and multi-monitor/full-screen checks.
+
+## Prepare a release
+
+Configure these Actions secrets once in the Poros repository. Use separate fine-grained tokens, each with **Contents** and **Pull requests** set to **Read and write** on its target repository.
+
+- `RELEASE_TOKEN` targets `curedbylethe/poros`. It opens the release PR and pushes the approved tag so the tag workflow runs.
+- `TAP_TOKEN` targets `curedbylethe/homebrew-tap`. Omit it to skip the formula PR.
+
+Open **Actions > Release Prep > Run workflow** on `main`. Keep the default `patch`, or enter `minor`, `major`, or an exact version such as `1.2.3`. Select `dry_run` to preview without opening a PR. With the GitHub CLI, run these commands from a Poros checkout, reviewing the preview in Actions before the second command.
+
+```sh
+gh workflow run release-prep.yml --ref main -f bump_or_version=patch -f dry_run=true
+gh workflow run release-prep.yml --ref main -f bump_or_version=patch
+```
+
+Review `CFBundleShortVersionString` in `Info.plist` and the generated `CHANGELOG.md` in the `release/vX.Y.Z` PR. Merge after checks pass. The workflow tags the merge commit and tests the tagged build on Intel macOS. GoReleaser publishes the matching changelog section, the Intel app ZIP and `SHA256SUMS`. The app uses ad-hoc signing and has no Apple notarization. Homebrew builds from source at the tagged commit.
+
+If a job fails, fix the cause and choose **Re-run failed jobs** in the original run. If only the tap update fails, retry the Homebrew job and review the formula PR. Never move a published tag.
