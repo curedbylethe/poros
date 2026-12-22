@@ -586,7 +586,7 @@ final class DropIntakeTests: XCTestCase {
             if case .success = result { XCTFail("expected remote host rejection") }
         }
         DispatchQueue.main.async {
-            mainQueueRan = true
+            mainQueueRan = NSApp.modalWindow != nil
             probeDone.fulfill()
             NSApp.abortModal()
         }
