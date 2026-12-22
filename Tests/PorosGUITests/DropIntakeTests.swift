@@ -559,4 +559,41 @@ final class DropIntakeTests: XCTestCase {
         XCTAssertLessThan(Date().timeIntervalSince(start), 1.0)
         XCTAssertEqual(alerts.count, 3)
     }
+
+    func testRealAlertDoesNotBlockMainQueue() throws {
+        let layout = try SpoolLayout(directory: root + "/run")
+        let shelf = Shelf(layout: layout)
+        let intake = DropIntake()
+        intake.shelf = shelf
+        // Keep the default onError (presentAlert): the real modal alert must open.
+
+        let localFile = try makeFile("alert-local.txt", content: "ok")
+        let remoteURL = try XCTUnwrap(URL(string: "file://otherhost" + localFile.path))
+
+        // Watchdog from a background queue so a regression (alert inside a
+        // main-queue block) fails cleanly instead of hanging the test: it
+        // records that it had to abort the modal before the probe could run.
+        var watchdogFired = false
+        let watchdog = DispatchWorkItem {
+            watchdogFired = true
+            NSApp.abortModal()
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 3, execute: watchdog)
+
+        var mainQueueRan = false
+        let probeDone = expectation(description: "main queue runs while alert is open")
+        intake.stagePayload([.localURL(remoteURL)]) { result in
+            if case .success = result { XCTFail("expected remote host rejection") }
+        }
+        DispatchQueue.main.async {
+            mainQueueRan = true
+            probeDone.fulfill()
+            NSApp.abortModal()
+        }
+        wait(for: [probeDone], timeout: 5)
+        watchdog.cancel()
+        XCTAssertTrue(mainQueueRan)
+        XCTAssertFalse(watchdogFired)
+        XCTAssertTrue(shelf.items.isEmpty)
+    }
 }
