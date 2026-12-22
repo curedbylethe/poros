@@ -183,7 +183,7 @@ package final class Shelf: ObservableObject {
                 close(lockFD)
                 close(subFD)
                 if locked {
-                    removeChildDirSafely(parentFD: stagingFD, name: name, expectedDev: stagingDev, maxDepth: 2)
+                    removeChildDirSafely(parentFD: stagingFD, name: name, expectedDev: stagingDev, maxDepth: 8)
                 }
             } else {
                 close(subFD)
@@ -192,7 +192,7 @@ package final class Shelf: ObservableObject {
                         + TimeInterval(dirInfo.st_mtimespec.tv_nsec) / 1_000_000_000
                 )
                 if ignoreLocklessGrace || now.timeIntervalSince(mtime) >= policy.stagingLocklessGrace {
-                    removeChildDirSafely(parentFD: stagingFD, name: name, expectedDev: stagingDev, maxDepth: 2)
+                    removeChildDirSafely(parentFD: stagingFD, name: name, expectedDev: stagingDev, maxDepth: 8)
                 }
             }
         }
