@@ -178,7 +178,7 @@ func moveWindowInDrag(_ view: NSView, startMouse: NSPoint, startOrigin: NSPoint)
 func validateDragOffer(_ items: [ClipItem], shelf: Shelf) -> Bool {
     guard !items.isEmpty else { return false }
     guard let missing = shelf.canOffer(items) else { return true }
-    DispatchQueue.main.async {
+    RunLoop.main.perform {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = "Cannot drag this selection"

@@ -229,6 +229,9 @@ final class DropIntakeTests: XCTestCase {
         let webInfo = FakeDraggingInfo(pasteboard: webPB)
         XCTAssertFalse(DropIntake.canAccept(webInfo))
 
+        let genericInfo = FakeDraggingInfo(pasteboard: filePB, operationMask: .generic)
+        XCTAssertFalse(DropIntake.canAccept(genericInfo))
+
         let textPB = NSPasteboard.withUniqueName()
         pasteboards.append(textPB)
         textPB.clearContents()
@@ -521,7 +524,30 @@ final class DropIntakeTests: XCTestCase {
         XCTAssertTrue(shelf.items.isEmpty)
         XCTAssertEqual(alerts.count, 1)
 
+        // A bad local URL in a mixed drop rejects without invoking the promises.
+        var promiseInvoked = false
+        let mixedStall = FakePromiseReceiver(fileNames: ["mixed.txt"]) { _, _, _ in
+            promiseInvoked = true
+        }
+        let mixedDone = expectation(description: "mixed remote rejected promptly")
+        intake.stagePayload([.localURL(remoteURL), .promise(mixedStall)]) { result in
+            if case .success = result { XCTFail("expected mixed remote rejection") }
+            mixedDone.fulfill()
+        }
+        wait(for: [mixedDone], timeout: 5)
+        XCTAssertFalse(promiseInvoked)
+        XCTAssertTrue(shelf.items.isEmpty)
+        XCTAssertEqual(alerts.count, 2)
+
         let stall = FakePromiseReceiver(fileNames: ["stall.txt"]) { _, _, _ in }
+        // Occupy the work queue: the timeout must fire off it, not wait behind this block.
+        let queueBlocked = expectation(description: "work queue blocked")
+        let releaseQueue = DispatchSemaphore(value: 0)
+        intake.workQueue.async {
+            queueBlocked.fulfill()
+            releaseQueue.wait()
+        }
+        wait(for: [queueBlocked], timeout: 5)
         let start = Date()
         let timeoutDone = expectation(description: "timeout fires promptly")
         intake.stagePayload([.promise(stall)]) { result in
@@ -529,7 +555,8 @@ final class DropIntakeTests: XCTestCase {
             timeoutDone.fulfill()
         }
         wait(for: [timeoutDone], timeout: 2)
+        releaseQueue.signal()
         XCTAssertLessThan(Date().timeIntervalSince(start), 1.0)
-        XCTAssertEqual(alerts.count, 2)
+        XCTAssertEqual(alerts.count, 3)
     }
 }

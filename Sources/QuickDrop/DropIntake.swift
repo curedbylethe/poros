@@ -49,7 +49,7 @@ final class DropIntake {
         queue.maxConcurrentOperationCount = OperationQueue.defaultMaxConcurrentOperationCount
         return queue
     }()
-    private let workQueue = DispatchQueue(label: "poros.drop-intake", qos: .userInitiated)
+    let workQueue = DispatchQueue(label: "poros.drop-intake", qos: .userInitiated) // internal for tests
 
     static var draggedTypes: [NSPasteboard.PasteboardType] {
         NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) } + [.fileURL]
@@ -57,7 +57,7 @@ final class DropIntake {
 
     static func canAccept(_ info: NSDraggingInfo) -> Bool {
         guard info.draggingSource == nil else { return false }
-        guard !info.draggingSourceOperationMask.intersection([.copy, .generic]).isEmpty else {
+        guard info.draggingSourceOperationMask.contains(.copy) else {
             return false
         }
         return info.draggingPasteboard.canReadObject(
@@ -112,6 +112,15 @@ final class DropIntake {
         }
         guard promiseCount <= policy.maxBatchEntries else {
             let error = DropError.tooManyPromises(max: policy.maxBatchEntries)
+            reportFailure(error, completion: completion)
+            return
+        }
+        // Reject a bad local URL before invoking promises the user would wait on.
+        do {
+            for item in payload {
+                if case .localURL(let url) = item { _ = try Self.resolveLocalURL(url) }
+            }
+        } catch {
             reportFailure(error, completion: completion)
             return
         }
@@ -406,7 +415,8 @@ final class DropIntake {
         alert.messageText = content.title
         alert.informativeText = content.message
         alert.addButton(withTitle: "OK")
-        alert.runModal()
+        // RunLoop, not DispatchQueue.main: a modal alert must not starve main-queue socket replies.
+        RunLoop.main.perform { alert.runModal() }
     }
 }
 
