@@ -136,7 +136,7 @@ Poros runs as a menu bar accessory app without a Dock icon. Its panels float acr
   - Drag the mini panel body (when populated) to transfer **all** staged entries at once.
   - Click the body or the expand arrow on the right to open **Transfer manifest**.
   - **Option-drag** the mini panel body to move it.
-  - Press `Cmd+W` while the mini panel has key focus to hide it.
+  - Press `Cmd+W` while the mini panel has key focus to hide it, or, when **Transfer manifest** is open, to collapse the manifest.
   - Clearing or removing the last item from a previously populated shelf auto-hides the mini panel; an empty mini panel opened explicitly from the menu bar stays open until hidden or closed.
 - **Transfer manifest (`320 pt` wide, up to 5 visible rows before scrolling):**
   - Drop local or promised files anywhere on **Transfer manifest** to stage them.
