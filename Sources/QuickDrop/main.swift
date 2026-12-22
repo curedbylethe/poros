@@ -382,6 +382,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         miniPanel.ignoresMouseEvents = false
         miniAnimationID += 1
         let animationID = miniAnimationID
+        if !miniPanel.isVisible {
+            miniPanel.setFrameOrigin(bottomLeftOrigin(for: miniPanel.frame.size))
+        }
         miniPanel.orderFrontRegardless()
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             miniPanel.alphaValue = 1

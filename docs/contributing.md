@@ -24,7 +24,7 @@ Read [Architecture and security model](architecture.md), the [verification recor
 
 ## Design invariants
 
-- Keep the GUI AppKit-only (`Sources/QuickDrop/` uses no SwiftUI) with zero entitlements and no Full Disk Access, TCC prompts, security-scoped bookmarks, or App Groups.
+- Keep the GUI AppKit-only (`Sources/QuickDrop/` uses no SwiftUI) with zero entitlements, no Full Disk Access, no security-scoped bookmarks, and no App Groups. CLI `poros add` triggers no GUI folder prompts; direct user drops from `Desktop`, `Documents`, or `Downloads` may trigger macOS's per-folder Files & Folders prompt for `Poros.app`.
 - Never read, write, or poll the general clipboard (`NSPasteboard.general`), poll the filesystem for source paths, persist staged paths, or stage directories.
 - Keep the 20-entry active shelf limit.
 - Keep `examples/yazi/poros.yazi` a native `argv` adapter and never modify user configuration files during installation.
@@ -48,7 +48,7 @@ Run these checks from the repository root in a graphical macOS session with `Por
 
 | Check | Scope | What it verifies |
 | --- | --- | --- |
-| `swift test` | Required (CI) | `PorosCoreTests` and `PorosGUITests` unit suite (43 tests). |
+| `swift test` | Required (CI) | `PorosCoreTests` and `PorosGUITests` unit suite (44 tests). |
 | `CODESIGN_IDENTITY=- ./build.sh && codesign --verify --strict --deep build/Poros.app` | Required (CI) | Release asset generation, ad-hoc bundle signing, and zero-entitlement verification. |
 | `zsh verification/install.zsh` | Installer changes | `./install.sh` install, upgrade, uninstall, symlink safety, moved bundle, and overlap-lock checks. |
 | `python3 verification/smoke.py` | CLI / IPC / spool changes | End-to-end CLI staging, `list`, `put`, `remove`, `clear`, `SIGTERM`, `quit`, and executable-unlink cleanup. |

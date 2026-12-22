@@ -500,4 +500,36 @@ final class DropIntakeTests: XCTestCase {
         wait(for: [done], timeout: 5)
         XCTAssertEqual(shelf.items.map(\.name), ["sync.txt"])
     }
+
+    func testRemoteHostFileURLRejectedAndTimeoutNotBlockedByWorkQueue() throws {
+        let layout = try SpoolLayout(directory: root + "/run")
+        let policy = SpoolPolicy(promiseTimeout: 0.15)
+        let shelf = Shelf(layout: layout, policy: policy)
+        let intake = DropIntake()
+        intake.shelf = shelf
+        var alerts: [DropAlertContent] = []
+        intake.onError = { alerts.append($0) }
+
+        let localFile = try makeFile("local.txt", content: "ok")
+        let remoteURL = try XCTUnwrap(URL(string: "file://otherhost" + localFile.path))
+        let remoteDone = expectation(description: "remote host rejected")
+        intake.stagePayload([.localURL(remoteURL)]) { result in
+            if case .success = result { XCTFail("expected remote host rejection") }
+            remoteDone.fulfill()
+        }
+        wait(for: [remoteDone], timeout: 5)
+        XCTAssertTrue(shelf.items.isEmpty)
+        XCTAssertEqual(alerts.count, 1)
+
+        let stall = FakePromiseReceiver(fileNames: ["stall.txt"]) { _, _, _ in }
+        let start = Date()
+        let timeoutDone = expectation(description: "timeout fires promptly")
+        intake.stagePayload([.promise(stall)]) { result in
+            if case .success = result { XCTFail("expected timeout") }
+            timeoutDone.fulfill()
+        }
+        wait(for: [timeoutDone], timeout: 2)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 1.0)
+        XCTAssertEqual(alerts.count, 2)
+    }
 }

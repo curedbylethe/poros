@@ -357,6 +357,9 @@ package enum SpoolStager {
 
         package func verifyPromisedFile(_ url: URL) throws -> String {
             guard url.isFileURL else { throw Failure.rejected }
+            if let host = url.host, !host.isEmpty, host.caseInsensitiveCompare("localhost") != .orderedSame {
+                throw Failure.rejected
+            }
             let filename = url.lastPathComponent
             guard SpoolLayout.isValidFilename(filename) else { throw Failure.rejected }
 

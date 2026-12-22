@@ -462,6 +462,11 @@ final class SpoolTests: XCTestCase {
             XCTAssertEqual($0 as? Failure, .rejected)
         }
 
+        let remoteHost = try XCTUnwrap(URL(string: "file://otherhost" + validFile.path))
+        XCTAssertThrowsError(try area.verifyPromisedFile(remoteHost)) {
+            XCTAssertEqual($0 as? Failure, .rejected)
+        }
+
         // Live locked area must survive sweepStagingOrphans.
         let batchPath = layout.stagingDir + "/" + area.batchId.uuidString
         shelf.sweepStagingOrphans(now: Date())

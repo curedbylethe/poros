@@ -161,7 +161,6 @@ final class DropIntake {
             },
             maxBatchEntries: policy.maxBatchEntries,
             promiseQueue: promiseQueue,
-            workQueue: workQueue,
             timeout: policy.promiseTimeout,
             incomingURL: area.incomingURL
         ) { [weak self, weak shelf] result in
@@ -250,6 +249,9 @@ final class DropIntake {
 
     static func resolveLocalURL(_ url: URL) throws -> SpoolStager.SourceInput {
         guard url.isFileURL else { throw DropError.invalidLocalURL }
+        if let host = url.host, !host.isEmpty, host.caseInsensitiveCompare("localhost") != .orderedSame {
+            throw DropError.invalidLocalURL
+        }
         let nsURL = url as NSURL
         let resolved: URL
         if nsURL.isFileReferenceURL() {
@@ -257,6 +259,9 @@ final class DropIntake {
             resolved = pathURL
         } else {
             resolved = nsURL.filePathURL ?? url
+        }
+        if let host = resolved.host, !host.isEmpty, host.caseInsensitiveCompare("localhost") != .orderedSame {
+            throw DropError.invalidLocalURL
         }
         guard !resolved.path.isEmpty else { throw DropError.invalidLocalURL }
         return SpoolStager.SourceInput(path: resolved.path, followSymlinks: true)
@@ -410,7 +415,6 @@ private final class PromiseBatchCoordinator: @unchecked Sendable {
     private let promisedSlots: [(index: Int, receiver: FilePromiseReceiving)]
     private let maxBatchEntries: Int
     private let promiseQueue: OperationQueue
-    private let workQueue: DispatchQueue
     private let timeout: TimeInterval
     private let incomingURL: URL
     private let finish: (Result<[[URL]], Error>) -> Void
@@ -428,7 +432,6 @@ private final class PromiseBatchCoordinator: @unchecked Sendable {
         promiseIndices: [(index: Int, receiver: FilePromiseReceiving)],
         maxBatchEntries: Int,
         promiseQueue: OperationQueue,
-        workQueue: DispatchQueue,
         timeout: TimeInterval,
         incomingURL: URL,
         finish: @escaping (Result<[[URL]], Error>) -> Void
@@ -436,7 +439,6 @@ private final class PromiseBatchCoordinator: @unchecked Sendable {
         self.promisedSlots = promiseIndices
         self.maxBatchEntries = maxBatchEntries
         self.promiseQueue = promiseQueue
-        self.workQueue = workQueue
         self.timeout = timeout
         self.incomingURL = incomingURL
         self.finish = finish
@@ -452,7 +454,7 @@ private final class PromiseBatchCoordinator: @unchecked Sendable {
         timeoutWorkItem = timer
         lock.unlock()
 
-        workQueue.asyncAfter(deadline: .now() + timeout, execute: timer)
+        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + timeout, execute: timer)
 
         for (slotIndex, receiver) in promisedSlots {
             receiver.receivePromisedFiles(
