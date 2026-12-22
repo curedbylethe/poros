@@ -62,9 +62,9 @@ _Last updated: 2026-12-22_
 - `Sources/QuickDrop/Controls.swift`
 - `verification/yazi.py`
 - `AGENTS.md`
+- `Sources/PorosCore/Spool.swift`
 - `llms.txt`
 - `Sources/QuickDrop/MiniView.swift`
-- `Sources/PorosCore/Spool.swift`
 - `Sources/PorosCore/Put.swift`
 - `CLAUDE.md`
 - `verification/install.zsh`

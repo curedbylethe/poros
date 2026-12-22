@@ -154,7 +154,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         miniPanel = MiniPanel(contentView: miniRoot)
         miniPanel.onClose = { [weak self] in
-            self?.hideMini()
+            self?.handlePanelClose()
         }
         let behavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .canJoinAllApplications]
         fullPanel.collectionBehavior = behavior
