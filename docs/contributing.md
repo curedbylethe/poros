@@ -15,10 +15,10 @@ Read [Architecture and security model](architecture.md), the [verification recor
 | `Sources/PorosCore/Put.swift` | `PutSelection` parsing/resolution and exclusive destination publication (`Put.copy`). |
 | `Sources/PorosCore/PorosFormat.swift` | Shelf count and decimal megabyte formatting helpers. |
 | `Sources/PorosFD/PorosFD.c` | `SCM_RIGHTS` descriptor send/receive with `FD_CLOEXEC` and padding checks. |
-| `Sources/QuickDrop/` | AppKit-only GUI (`main.swift`, `MiniView.swift`, `ManifestView.swift`, `Controls.swift`, `Theme.swift`, `ObliqueCutGeometry.swift`). |
+| `Sources/QuickDrop/` | AppKit-only GUI (`main.swift`, `MiniView.swift`, `ManifestView.swift`, `DropIntake.swift`, `Controls.swift`, `Theme.swift`, `ObliqueCutGeometry.swift`). |
 | `Tools/generate-assets.swift` | Generates `ObliqueCutGeometry.swift`, `AppIcon.icns`, and `ObliqueCutTemplate*.png` from `Resources/ObliqueCut.svg`. |
-| `Tests/PorosCoreTests/` | Unit tests for spool hardening, protocol framing, `put`, socket recovery, and asset generation. |
-| `Tests/PorosGUITests/` | AppKit rendering and focus-outline tests for `ManifestRootView`. |
+| `Tests/PorosCoreTests/` | Unit tests for spool hardening, promise staging, protocol framing, `put`, socket recovery, and asset generation. |
+| `Tests/PorosGUITests/` | AppKit rendering, focus-outline, drop-intake, and empty-mini-window tests. |
 | `examples/` | Yazi adapter (`examples/yazi/`) and static Bash/Zsh/Fish completions (`examples/completions/`). |
 | `verification/` | Smoke, installer, Yazi PTY, and spool benchmark scripts, plus decision and redesign records. |
 
@@ -48,7 +48,7 @@ Run these checks from the repository root in a graphical macOS session with `Por
 
 | Check | Scope | What it verifies |
 | --- | --- | --- |
-| `swift test` | Required (CI) | `PorosCoreTests` and `PorosGUITests` unit suite (34 tests). |
+| `swift test` | Required (CI) | `PorosCoreTests` and `PorosGUITests` unit suite (43 tests). |
 | `CODESIGN_IDENTITY=- ./build.sh && codesign --verify --strict --deep build/Poros.app` | Required (CI) | Release asset generation, ad-hoc bundle signing, and zero-entitlement verification. |
 | `zsh verification/install.zsh` | Installer changes | `./install.sh` install, upgrade, uninstall, symlink safety, moved bundle, and overlap-lock checks. |
 | `python3 verification/smoke.py` | CLI / IPC / spool changes | End-to-end CLI staging, `list`, `put`, `remove`, `clear`, `SIGTERM`, `quit`, and executable-unlink cleanup. |

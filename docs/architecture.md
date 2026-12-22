@@ -9,7 +9,7 @@ Poros uses **CLI-owned APFS snapshot staging** (Candidate E, Protocol v4). For t
 | CLI | `poros` (`Sources/poros/`) | Opens and validates local sources, stages snapshots, runs `put`, and pairs with `Poros.app`. |
 | Core library | `PorosCore` (`Sources/PorosCore/`) | Owns `SpoolPolicy`, `SpoolLayout`, `SpoolStager`, `Shelf`, `Put`, `Endpoint`, `Listener`, and Protocol v4 types. |
 | FD shim | `PorosFD` (`Sources/PorosFD/`) | Sends and receives `SCM_RIGHTS` file descriptors with `FD_CLOEXEC` and truncation validation. |
-| GUI app | `PorosGUI` (`Sources/QuickDrop/`) | AppKit-only accessory app hosting the floating panels, `NSDraggingSource` copy drags, and shelf lifecycle. |
+| GUI app | `PorosGUI` (`Sources/QuickDrop/`) | AppKit-only accessory app hosting the floating panels, `DropIntake` drag-in staging, `NSDraggingSource` copy drags, and shelf lifecycle. |
 
 ## CLI-owned snapshot staging
 
@@ -24,6 +24,15 @@ When you run `poros add`, the CLI validates and stages every file before touchin
    - Clones each descriptor with `fclonefileat` using `CLONE_NOFOLLOW | CLONE_NOOWNERCOPY` (`CLONE_ACL` omitted).
    - On `EXDEV`, `ENOTSUP`, or `EOPNOTSUPP`, falls back to `descriptorCopy`, reading in `256 KiB` `pread` chunks up to `128 MiB` (`maxCopyBytes`) and copying `com.apple.quarantine` (up to `64 KiB`). Concurrent source writes during `descriptorCopy` can yield torn bytes.
    - Hardens each staged object: clears BSD flags (`fchflags(fd, 0)`), strips `com.apple.ResourceFork` and non-quarantine user-removable extended attributes (kernel-managed `com.apple.provenance` remains where enforced), sets mode `0o400`, verifies `st_nlink == 1`, and closes all source descriptors before IPC or exit.
+
+## GUI drag-in snapshot staging
+
+Users can also drag regular local files (`public.file-url`) and promised files (`NSFilePromiseReceiver`) directly onto **Transfer manifest** (`ManifestRootView`) or the mini panel (`MiniRootView`, including an empty drop target opened from **Show mini window**):
+
+1. **Hover validation and self-drop filtering (`DropIntake.canAccept`):** Rejects drags originating from Poros (`draggingSource != nil`; drag sources also return `[]` for local context) and non-file payloads using pure pasteboard checks with zero disk I/O.
+2. **Off-main local staging:** Resolves file URLs (including file reference URLs) and runs `SpoolStager.openAndValidateSources`, `SpoolStager.stageBatch`, and `Shelf.validateBatchOffMain` on a background queue, keeping `batch.lockFD` held until `Shelf.commit(.add(validated))` completes on the main queue.
+3. **Promised file staging (`SpoolStager.PromiseStagingArea`):** Creates a locked `0o700` `spool/staging/<batchUUID>/incoming` directory (`flock` on `.lock`). `PromiseBatchCoordinator` waits for all `NSFilePromiseReceiver` callbacks (handling multi-file legacy receivers and enforcing `SpoolPolicy.promiseTimeout`, default `30 s`). Each delivered file is verified strictly inside the canonical `incoming` directory (`fstat` directory identity match, `fstatat(..., AT_SYMLINK_NOFOLLOW)`, regular file, owner UID, same device, `nlink == 1`) and opened with `O_NOFOLLOW` before snapshot cloning/copying and hardening. Temporary receive files are cleaned up on success, failure, cancellation, or timeout; crashed batches are swept by `Shelf.sweepStagingOrphans()` (traversal `maxDepth: 8`).
+4. **Error reporting:** Invalid drops fail atomically without mutating the shelf and show a warning alert. Explicit user cancellation (`NSCocoaErrorDomain` / `NSUserCancelledError`) fails silently.
 
 ## Shelf lifecycle and garbage collection
 
@@ -55,6 +64,6 @@ The CLI and GUI communicate over a private Unix domain stream socket at `DARWIN_
 
 ## Security boundaries and residual risks
 
-- **Zero GUI folder privileges:** `Poros.app` runs unsandboxed with zero entitlements, no App Sandbox, no Full Disk Access, no TCC folder grants, no security-scoped bookmarks, no App Group, and no general clipboard access.
+- **GUI file-access boundary:** `Poros.app` runs unsandboxed with zero entitlements, no App Sandbox, no Full Disk Access, no security-scoped bookmarks, no App Group, and no general clipboard access. For CLI `poros add`, the GUI never opens original paths. For direct user drag-and-drop into Poros, `Poros.app` opens the dropped files (or receives promised files) locally to stage snapshots; dropping from **Desktop**, **Documents**, or **Downloads** may trigger macOS's standard per-folder Files & Folders consent prompt for `Poros.app`. Protocol v4 IPC still accepts no source paths, so same-UID socket clients cannot ask `Poros.app` to open arbitrary paths.
 - **Peer checks:** Both ends check peer UID via `getpeereid`. The CLI also inspects `LOCAL_PEERPID` via `NSRunningApplication` to verify the server matches its paired `Poros.app` bundle ID and executable path.
 - **Same-UID residual risk:** Filesystem modes (`0o700`/`0o600`) and UID checks isolate **other** macOS user accounts only. Under ad-hoc signing (`local.poros` with no team identifier), another process running as your user can query `list`, copy staged bytes with `put`, mutate the shelf, stage readable files, or impersonate the server. Do not use Poros for untrusted multi-tenant code inside the same account.

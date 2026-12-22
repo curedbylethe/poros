@@ -20,3 +20,4 @@ _Queued, but not started._
 
 ## Shipped
 _Move completed plans here so the top stays about the future._
+- [x] Bidirectional drag-and-drop staging for local regular files and `NSFilePromiseReceiver` promised files across both Transfer Manifest and Mini Panel (including empty Mini Panel via menu-bar **Show mini window**).

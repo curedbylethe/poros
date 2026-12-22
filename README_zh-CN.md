@@ -2,13 +2,13 @@
 
 [English](README.md) · [日本語](README_ja.md) · [MIT](LICENSE) · [验证记录](verification/README.md)
 
-Poros 可从 macOS 终端将本地文件暂存到浮动文件架中，保存为仅供复制的即时快照。你可以将文件从文件架拖到任意应用，也可以运行 `poros put` 将文件复制到指定目录。Poros 从不监视或修改系统剪贴板。
+Poros 可从 macOS 终端或通过将本地文件和承诺文件拖入浮动文件架来暂存内容，保存为仅供复制的即时快照。你可以将文件从文件架拖到任意应用，也可以运行 `poros put` 将文件复制到指定目录。Poros 从不监视或修改系统剪贴板。
 
 Poros 最初是 hann-solo 的 [clip-scylf](https://github.com/hnsol/clip-scylf) 的分支。[GitHub 历史归档](https://github.com/curedbylethe/poros/tree/forge-history)保存了原 Poros 仓库的议题和拉取请求。
 
 ![Poros 演示：在 Yazi 中选择文件，按 ; y 暂存，打开浮动文件架，再将暂存的文件拖入 Finder](docs/assets/poros-demo.gif)
 
-请在可信的单用户账户中处理本地普通文件。以同一用户身份运行的其他进程可以列出、复制或修改文件架中的内容。请保持「完全磁盘访问权限」关闭。有关原生拖放的验证范围，请参阅[验证记录](verification/README.md)。
+请在可信的单用户账户中处理本地普通文件。以同一用户身份运行的其他进程可以列出、复制或修改文件架中的内容。请保持「完全磁盘访问权限」关闭；从**桌面**、**文稿**或**下载**直接拖入文件时，macOS 可能会弹出 `Poros.app` 的单文件夹访问授权提示。有关原生拖放的验证范围，请参阅[验证记录](verification/README.md)。
 
 ## 环境要求
 
@@ -60,7 +60,7 @@ Homebrew 7 可能会提示你先运行 `brew trust --formula curedbylethe/tap/po
    rm -rf "$d"
    ```
 
-运行 `poros add` 后，编辑、重命名或删除原文件都不会改变已暂存的快照。清空文件架或退出 Poros 会删除暂存的快照，原文件保持原样。
+运行 `poros add` 或拖入暂存后，编辑、重命名或删除原文件都不会改变已暂存的快照。你也可以将本地文件或来自 Mail、Photos、Safari 等应用的承诺文件拖到传输清单（**Transfer manifest**）或迷你面板（文件架为空时可通过菜单栏 **Show mini window** 打开）中暂存。清空文件架或退出 Poros 会删除暂存的快照，原文件保持原样。
 
 ## 按读者分类的文档
 
