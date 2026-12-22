@@ -363,11 +363,11 @@ package enum SpoolStager {
             let filename = url.lastPathComponent
             guard SpoolLayout.isValidFilename(filename) else { throw Failure.rejected }
 
+            // Hold the lock through fstatat so a racing cleanup() cannot close the FD first.
             stateLock.lock()
+            defer { stateLock.unlock() }
             let currentIncomingFD = incomingFD
-            let isCleaned = cleaned
-            stateLock.unlock()
-            guard !isCleaned, currentIncomingFD >= 0 else { throw Failure.rejected }
+            guard !cleaned, currentIncomingFD >= 0 else { throw Failure.rejected }
 
             let parentPath = url.deletingLastPathComponent().path
             let parentFD = Darwin.open(parentPath, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
@@ -417,7 +417,7 @@ package enum SpoolStager {
                     parentFD: stagingFD,
                     name: batchId.uuidString,
                     expectedDev: verifiedDev,
-                    maxDepth: 8
+                    maxDepth: 32
                 )
             }
         }
@@ -441,7 +441,7 @@ package enum SpoolStager {
             if !committed {
                 if incomingFD >= 0 { close(incomingFD) }
                 if lockFD >= 0 { close(lockFD) }
-                removeChildDirSafely(parentFD: stagingFD, name: batchName, expectedDev: stagingDev, maxDepth: 8)
+                removeChildDirSafely(parentFD: stagingFD, name: batchName, expectedDev: stagingDev, maxDepth: 32)
             }
         }
 

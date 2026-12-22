@@ -481,7 +481,9 @@ final class SpoolTests: XCTestCase {
         let orphanArea = try SpoolStager.createPromiseStagingArea(layout: layout)
         let orphanBatchPath = layout.stagingDir + "/" + orphanArea.batchId.uuidString
         let lockPath = orphanBatchPath + "/.lock"
-        let nestedDir = orphanArea.incomingURL.appendingPathComponent("a/b")
+        let nestedDir = orphanArea.incomingURL.appendingPathComponent(
+            (0..<12).map { "d\($0)" }.joined(separator: "/")
+        )
         try files.createDirectory(at: nestedDir, withIntermediateDirectories: true)
         try "x".write(to: nestedDir.appendingPathComponent("file.txt"), atomically: true, encoding: .utf8)
         XCTAssertTrue(files.fileExists(atPath: lockPath))
