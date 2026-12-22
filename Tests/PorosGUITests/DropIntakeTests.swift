@@ -470,4 +470,34 @@ final class DropIntakeTests: XCTestCase {
         let filledImg = render(mini)
         XCTAssertGreaterThan(differingPixels(emptyImg, filledImg), 0)
     }
+
+    func testPromiseReceiverRegisteredSynchronouslyAndDetachedPerformDropReturnsFalse() throws {
+        let file = try makeFile("detached.txt")
+        let detachedIntake = DropIntake()
+        let pb = makePasteboard([file as NSURL])
+        XCTAssertFalse(detachedIntake.performDrop(FakeDraggingInfo(pasteboard: pb)))
+
+        let layout = try SpoolLayout(directory: root + "/run")
+        let shelf = Shelf(layout: layout)
+        let intake = DropIntake()
+        intake.shelf = shelf
+        var registeredSynchronously = false
+        let promise = FakePromiseReceiver(fileNames: ["sync.txt"]) { dir, queue, reader in
+            registeredSynchronously = true
+            queue.addOperation {
+                let target = dir.appendingPathComponent("sync.txt")
+                try? Data("sync".utf8).write(to: target)
+                reader(target, nil)
+            }
+        }
+
+        let done = expectation(description: "sync promise staged")
+        intake.stagePayload([.promise(promise)]) { result in
+            if case .failure(let err) = result { XCTFail("unexpected error: \(err)") }
+            done.fulfill()
+        }
+        XCTAssertTrue(registeredSynchronously)
+        wait(for: [done], timeout: 5)
+        XCTAssertEqual(shelf.items.map(\.name), ["sync.txt"])
+    }
 }

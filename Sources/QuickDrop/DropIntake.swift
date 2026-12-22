@@ -89,7 +89,7 @@ final class DropIntake {
 
     @discardableResult
     func performDrop(_ info: NSDraggingInfo, completion: ((Result<Int, Error>) -> Void)? = nil) -> Bool {
-        guard Self.canAccept(info) else { return false }
+        guard shelf != nil, Self.canAccept(info) else { return false }
         let payload = Self.extractPayload(from: info.draggingPasteboard)
         guard !payload.isEmpty else { return false }
         stagePayload(payload, completion: completion)
@@ -142,60 +142,101 @@ final class DropIntake {
             return
         }
 
-        workQueue.async { [weak self, weak shelf] in
+        // Register NSFilePromiseReceiver synchronously while the active drag session is alive.
+        let area: SpoolStager.PromiseStagingArea
+        do {
+            area = try SpoolStager.createPromiseStagingArea(layout: layout)
+        } catch {
+            finishStagingActivity()
+            reportFailure(error, completion: completion)
+            return
+        }
+
+        let coordinatorID = UUID()
+        let coordinator = PromiseBatchCoordinator(
+            payloadCount: payload.count,
+            promiseIndices: payload.enumerated().compactMap { index, item in
+                if case .promise(let receiver) = item { return (index, receiver) }
+                return nil
+            },
+            maxBatchEntries: policy.maxBatchEntries,
+            promiseQueue: promiseQueue,
+            workQueue: workQueue,
+            timeout: policy.promiseTimeout,
+            incomingURL: area.incomingURL
+        ) { [weak self, weak shelf] result in
+            if let self {
+                self.coordinatorsLock.lock()
+                self.activeCoordinators.removeValue(forKey: coordinatorID)
+                self.coordinatorsLock.unlock()
+            }
             guard let self, let shelf else {
+                area.cleanup()
                 self?.finishStagingActivity()
                 return
             }
-            let area: SpoolStager.PromiseStagingArea
-            do {
-                area = try SpoolStager.createPromiseStagingArea(layout: layout)
-            } catch {
+            switch result {
+            case .success(let slotURLs):
+                self.workQueue.async { [weak self, weak shelf] in
+                    guard let self, let shelf else {
+                        area.cleanup()
+                        self?.finishStagingActivity()
+                        return
+                    }
+                    do {
+                        let inputs = try Self.buildInputs(
+                            payload: payload,
+                            slotURLs: slotURLs,
+                            area: area
+                        )
+                        self.stageAndCommit(
+                            inputs: inputs,
+                            layout: layout,
+                            policy: policy,
+                            shelf: shelf,
+                            promiseArea: area,
+                            completion: completion
+                        )
+                    } catch {
+                        area.cleanup()
+                        self.finishStagingActivity()
+                        self.reportFailure(error, completion: completion)
+                    }
+                }
+            case .failure(let error):
+                area.cleanup()
                 self.finishStagingActivity()
                 self.reportFailure(error, completion: completion)
-                return
             }
-
-            let coordinatorID = UUID()
-            let coordinator = PromiseBatchCoordinator(
-                payload: payload,
-                maxBatchEntries: policy.maxBatchEntries,
-                promiseQueue: self.promiseQueue,
-                workQueue: self.workQueue,
-                timeout: policy.promiseTimeout,
-                area: area
-            ) { [weak self, weak shelf] result in
-                if let self {
-                    self.coordinatorsLock.lock()
-                    self.activeCoordinators.removeValue(forKey: coordinatorID)
-                    self.coordinatorsLock.unlock()
-                }
-                guard let self, let shelf else {
-                    area.cleanup()
-                    self?.finishStagingActivity()
-                    return
-                }
-                switch result {
-                case .success(let inputs):
-                    self.stageAndCommit(
-                        inputs: inputs,
-                        layout: layout,
-                        policy: policy,
-                        shelf: shelf,
-                        promiseArea: area,
-                        completion: completion
-                    )
-                case .failure(let error):
-                    area.cleanup()
-                    self.finishStagingActivity()
-                    self.reportFailure(error, completion: completion)
-                }
-            }
-            self.coordinatorsLock.lock()
-            self.activeCoordinators[coordinatorID] = coordinator
-            self.coordinatorsLock.unlock()
-            coordinator.start()
         }
+        coordinatorsLock.lock()
+        activeCoordinators[coordinatorID] = coordinator
+        coordinatorsLock.unlock()
+        coordinator.start()
+    }
+
+    private static func buildInputs(
+        payload: [DropPayloadItem],
+        slotURLs: [[URL]],
+        area: SpoolStager.PromiseStagingArea
+    ) throws -> [SpoolStager.SourceInput] {
+        var inputs: [SpoolStager.SourceInput] = []
+        for (index, item) in payload.enumerated() {
+            switch item {
+            case .localURL(let url):
+                inputs.append(try resolveLocalURL(url))
+            case .promise:
+                for promisedURL in slotURLs[index] {
+                    do {
+                        let verifiedPath = try area.verifyPromisedFile(promisedURL)
+                        inputs.append(SpoolStager.SourceInput(path: verifiedPath, followSymlinks: false))
+                    } catch {
+                        throw DropError.unsafePromisedFile
+                    }
+                }
+            }
+        }
+        return inputs
     }
 
     private static func resolveLocalInputs(_ payload: [DropPayloadItem]) throws -> [SpoolStager.SourceInput] {
@@ -366,13 +407,13 @@ final class DropIntake {
 
 private final class PromiseBatchCoordinator: @unchecked Sendable {
     private let lock = NSLock()
-    private let payload: [DropPayloadItem]
+    private let promisedSlots: [(index: Int, receiver: FilePromiseReceiving)]
     private let maxBatchEntries: Int
     private let promiseQueue: OperationQueue
     private let workQueue: DispatchQueue
     private let timeout: TimeInterval
-    private let area: SpoolStager.PromiseStagingArea
-    private let finish: (Result<[SpoolStager.SourceInput], Error>) -> Void
+    private let incomingURL: URL
+    private let finish: (Result<[[URL]], Error>) -> Void
 
     private var slotURLs: [[URL]]
     private var totalExpected = 0
@@ -383,32 +424,26 @@ private final class PromiseBatchCoordinator: @unchecked Sendable {
     private var timeoutWorkItem: DispatchWorkItem?
 
     init(
-        payload: [DropPayloadItem],
+        payloadCount: Int,
+        promiseIndices: [(index: Int, receiver: FilePromiseReceiving)],
         maxBatchEntries: Int,
         promiseQueue: OperationQueue,
         workQueue: DispatchQueue,
         timeout: TimeInterval,
-        area: SpoolStager.PromiseStagingArea,
-        finish: @escaping (Result<[SpoolStager.SourceInput], Error>) -> Void
+        incomingURL: URL,
+        finish: @escaping (Result<[[URL]], Error>) -> Void
     ) {
-        self.payload = payload
+        self.promisedSlots = promiseIndices
         self.maxBatchEntries = maxBatchEntries
         self.promiseQueue = promiseQueue
         self.workQueue = workQueue
         self.timeout = timeout
-        self.area = area
+        self.incomingURL = incomingURL
         self.finish = finish
-        self.slotURLs = Array(repeating: [], count: payload.count)
+        self.slotURLs = Array(repeating: [], count: payloadCount)
     }
 
     func start() {
-        var promisedSlots: [(index: Int, receiver: FilePromiseReceiving)] = []
-        for (index, item) in payload.enumerated() {
-            if case .promise(let receiver) = item {
-                promisedSlots.append((index, receiver))
-            }
-        }
-
         lock.lock()
         totalExpected = promisedSlots.count
         let timer = DispatchWorkItem { [weak self] in
@@ -421,7 +456,7 @@ private final class PromiseBatchCoordinator: @unchecked Sendable {
 
         for (slotIndex, receiver) in promisedSlots {
             receiver.receivePromisedFiles(
-                atDestination: area.incomingURL,
+                atDestination: incomingURL,
                 options: [:],
                 operationQueue: promiseQueue
             ) { [weak self] url, error in
@@ -435,7 +470,7 @@ private final class PromiseBatchCoordinator: @unchecked Sendable {
             }
         }
 
-        var outcome: Result<[SpoolStager.SourceInput], Error>?
+        var outcome: Result<[[URL]], Error>?
         lock.lock()
         registrationComplete = true
         outcome = finalizeLockedIfReady()
@@ -447,7 +482,7 @@ private final class PromiseBatchCoordinator: @unchecked Sendable {
     }
 
     private func recordCallback(slotIndex: Int, url: URL, error: Error?) {
-        var outcome: Result<[SpoolStager.SourceInput], Error>?
+        var outcome: Result<[[URL]], Error>?
         lock.lock()
         if finalized {
             lock.unlock()
@@ -487,7 +522,7 @@ private final class PromiseBatchCoordinator: @unchecked Sendable {
         }
     }
 
-    private func finalizeLockedIfReady() -> Result<[SpoolStager.SourceInput], Error>? {
+    private func finalizeLockedIfReady() -> Result<[[URL]], Error>? {
         guard !finalized, registrationComplete, completedCallbacks >= totalExpected else {
             return nil
         }
@@ -507,26 +542,6 @@ private final class PromiseBatchCoordinator: @unchecked Sendable {
             return .failure(DropError.tooManyPromises(max: maxBatchEntries))
         }
 
-        var inputs: [SpoolStager.SourceInput] = []
-        for (index, item) in payload.enumerated() {
-            switch item {
-            case .localURL(let url):
-                do {
-                    inputs.append(try DropIntake.resolveLocalURL(url))
-                } catch {
-                    return .failure(error)
-                }
-            case .promise:
-                for promisedURL in capturedSlotURLs[index] {
-                    do {
-                        let verifiedPath = try area.verifyPromisedFile(promisedURL)
-                        inputs.append(SpoolStager.SourceInput(path: verifiedPath, followSymlinks: false))
-                    } catch {
-                        return .failure(DropError.unsafePromisedFile)
-                    }
-                }
-            }
-        }
-        return .success(inputs)
+        return .success(capturedSlotURLs)
     }
 }
