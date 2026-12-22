@@ -48,7 +48,7 @@ Run these checks from the repository root in a graphical macOS session with `Por
 
 | Check | Scope | What it verifies |
 | --- | --- | --- |
-| `swift test` | Required (CI) | `PorosCoreTests` and `PorosGUITests` unit suite (44 tests). |
+| `swift test` | Required (CI) | `PorosCoreTests` and `PorosGUITests` unit suite. |
 | `CODESIGN_IDENTITY=- ./build.sh && codesign --verify --strict --deep build/Poros.app` | Required (CI) | Release asset generation, ad-hoc bundle signing, and zero-entitlement verification. |
 | `zsh verification/install.zsh` | Installer changes | `./install.sh` install, upgrade, uninstall, symlink safety, moved bundle, and overlap-lock checks. |
 | `python3 verification/smoke.py` | CLI / IPC / spool changes | End-to-end CLI staging, `list`, `put`, `remove`, `clear`, `SIGTERM`, `quit`, and executable-unlink cleanup. |
