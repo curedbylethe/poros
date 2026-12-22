@@ -53,6 +53,8 @@ final class FloatingPanel: NSPanel {
 }
 
 final class MiniPanel: NSPanel {
+    var onClose: (() -> Void)?
+
     init(contentView: NSView) {
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: 235, height: 49),
@@ -74,10 +76,22 @@ final class MiniPanel: NSPanel {
 
     override var canBecomeKey: Bool { true }
 
+    override func close() {
+        onClose?()
+    }
+
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers?.lowercased() == "q" {
-            NSApp.terminate(nil)
-            return true
+        if event.modifierFlags.contains(.command), let key = event.charactersIgnoringModifiers?.lowercased() {
+            switch key {
+            case "q":
+                NSApp.terminate(nil)
+                return true
+            case "w":
+                close()
+                return true
+            default:
+                break
+            }
         }
         return super.performKeyEquivalent(with: event)
     }
@@ -102,6 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var manifestRoot: ManifestRootView!
     private var miniRoot: MiniRootView!
     private var miniIsInactive = false
+    private var lastItemCount = 0
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let endpoint: Endpoint
@@ -133,7 +148,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         miniRoot.onExpand = { [weak self] in
             self?.showFull()
         }
+        miniRoot.onDropHighlightChange = { [weak self] highlighted in
+            guard let self, self.miniIsInactive else { return }
+            self.miniPanel.alphaValue = highlighted ? 1.0 : 0.5
+        }
         miniPanel = MiniPanel(contentView: miniRoot)
+        miniPanel.onClose = { [weak self] in
+            self?.hideMini()
+        }
         let behavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .canJoinAllApplications]
         fullPanel.collectionBehavior = behavior
         miniPanel.collectionBehavior = behavior
@@ -186,6 +208,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         shelf.$items
             .sink { [weak self] items in
                 guard let self else { return }
+                let becameEmpty = items.isEmpty && self.lastItemCount > 0
+                self.lastItemCount = items.count
                 self.miniRoot?.configure(items: items, isInactive: self.miniIsInactive)
                 self.manifestRoot?.update(items: items)
                 if self.displayState == .full {
@@ -193,11 +217,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
                 if items.isEmpty {
                     switch self.displayState {
-                    case .mini:
+                    case .mini where becameEmpty:
                         self.hideMini()
                     case .full:
                         self.orderOutMini(resetInteraction: true)
-                    case .hidden:
+                    default:
                         break
                     }
                 }
@@ -244,8 +268,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         miniPanel.setContentSize(size)
     }
 
-    func showMini() {
-        guard !shelf.items.isEmpty else {
+    func showMini(allowEmpty: Bool = false) {
+        guard !shelf.items.isEmpty || allowEmpty else {
             hideMini()
             return
         }
@@ -347,9 +371,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    func restoreMiniFromFull() {
+    func restoreMiniFromFull(allowEmpty: Bool = false) {
         fullPanel.orderOut(nil)
-        guard !shelf.items.isEmpty else {
+        guard !shelf.items.isEmpty || allowEmpty else {
             hideMini()
             return
         }
@@ -456,9 +480,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func openMiniPanel() {
         if displayState == .full {
-            restoreMiniFromFull()
+            restoreMiniFromFull(allowEmpty: true)
         } else {
-            showMini()
+            showMini(allowEmpty: true)
         }
     }
 

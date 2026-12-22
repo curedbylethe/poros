@@ -35,6 +35,11 @@ package struct ValidatedCandidate {
 package struct ValidatedBatch {
     package let batchId: UUID
     package let candidates: [ValidatedCandidate]
+
+    package init(batchId: UUID, candidates: [ValidatedCandidate]) {
+        self.batchId = batchId
+        self.candidates = candidates
+    }
 }
 
 package enum Change {
