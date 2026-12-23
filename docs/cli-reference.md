@@ -8,6 +8,7 @@ This reference covers every `poros` command, selector syntax, snapshot staging p
 | --- | --- | --- | --- |
 | `poros add [--] PATH...` | Yes | Launches paired app and stages batch | Silent |
 | `poros add --stdin0` | Yes | Launches paired app and stages batch | Silent |
+| `COMMAND \| poros add --stdin --name NAME` | Yes | Launches paired app and stages the output | Silent |
 | `poros show` | Yes | Launches paired app and opens **Transfer manifest** | Silent |
 | `poros hide` | No | Succeeds | Silent |
 | `poros clear` | No | Succeeds | Silent |
@@ -52,6 +53,42 @@ find Resources -type f -print0 | poros add --stdin0
 - Total stdin input is capped at `128 KiB` (`131072` bytes).
 - Poros cannot detect an upstream producer error if the producer still emitted complete NUL records before exiting nonzero.
 
+### Stage command output (`--stdin --name NAME`)
+
+Pipe the output of a command into `poros add` to stage it as one file without creating a temporary file yourself:
+
+```sh
+git diff | poros add --stdin --name changes.patch
+go test ./... 2>&1 | poros add --stdin --name tests.log
+curl -fsSL "$url" | poros add --stdin --name response.json
+```
+
+- `--name` is required. `NAME` must be a single filename of at most `255` bytes, without `/`. It can start with `-`. A missing or invalid name fails with exit `2` before Poros reads any input.
+- Poros copies the bytes unchanged, so text and binary output both work. It stages the entry when the input ends.
+- Input is capped at `128 MiB`. Poros counts bytes as it reads and stops at the cap. Larger input fails with exit `7`, and Poros deletes the partial data.
+- Empty input fails with exit `7`.
+- Poros writes the data only to its private spool directory, never to the working directory.
+- Poros reads the input once. If staging fails after that, run the command again. Use `tee FILE` before `poros add` to keep output that you cannot produce again.
+
+#### When the upstream command fails
+
+A pipe carries bytes, not an exit status. **Poros stages whatever the command wrote before it stopped, even if the command failed.** This keeps the log of a failing test run, but it can also stage a truncated download.
+
+- If the command fails without writing anything, as `curl -f` does on an HTTP error, the empty input fails with exit `7`.
+- By default, the shell reports only the exit status of `poros`. Run `set -o pipefail` in Bash or Zsh to make the pipeline report the upstream failure too. `pipefail` does not stop Poros from staging partial output.
+- With `pipefail`, a nonzero status does not prove that nothing was staged. Check `poros list --json`, then delete an unwanted entry with `poros remove ID`.
+- If Poros stops at the cap, the upstream command can fail with `SIGPIPE`, which shells report as status `141`.
+
+To stage output only when the command succeeds, save it to a file first:
+
+```sh
+d=$(mktemp -d) &&
+  curl -fsSL "$url" -o "$d/response.json" &&
+  poros add -- "$d/response.json"
+```
+
+You can delete the directory afterward. The staged snapshot is independent of it.
+
 ### Staging limits
 
 | Limit | Value | Scope |
@@ -59,8 +96,8 @@ find Resources -type f -print0 | poros add --stdin0
 | Operands | `256` | Maximum paths per `add` call |
 | Batch entries | `20` | Maximum unique files per `add` call |
 | Shelf entries | `20` | Active entries; oldest entries retire on overflow |
-| Stdin and IPC frame size | `128 KiB` (`131072` bytes) | Maximum `--stdin0` input and JSON message size |
-| Fallback copy cap | `128 MiB` per file | Cross-volume or non-APFS local mounts |
+| Path list and IPC frame size | `128 KiB` (`131072` bytes) | Maximum `--stdin0` input and JSON message size |
+| Copy cap | `128 MiB` per file | `--stdin` input, and files on cross-volume or non-APFS local mounts |
 | Total logical quota | `1 GiB` | Combined `active + retired` staged bytes |
 | Source open timeout | `10 s` | Per-file open deadline before exit `4` |
 
@@ -75,7 +112,7 @@ Inspect the shelf in shelf order (newest batch first):
 [{"id":"550E8400-E29B-41D4-A716-446655440000","method":"clone","name":"one file.txt","size":12}]
 ```
 
-`method` is `"clone"` for APFS `fclonefileat` snapshots or `"copy"` for descriptor fallback copies. Neither `list` nor `list --json` exposes original paths or temporary spool paths.
+`method` is `"clone"` for APFS `fclonefileat` snapshots or `"copy"` for descriptor fallback copies and `--stdin` input. Neither `list` nor `list --json` exposes original paths or temporary spool paths.
 - `poros list --numbered`: prints 1-based positions followed by two spaces and the JSON-quoted filename, for example `1  "one file.txt"`. Positions can shift whenever items are added, removed, or evicted.
 
 ## Copy snapshots out with `poros put`
@@ -146,10 +183,10 @@ Errors go to stderr.
 | Code | Meaning | Typical cause and recovery |
 | --- | --- | --- |
 | `0` | Success | Command completed. |
-| `2` | Usage or UTF-8 error | Invalid flags, malformed selector or UUID, missing `--` before a dash filename, or invalid `--stdin0` framing. Check syntax with `poros --help`. |
+| `2` | Usage or UTF-8 error | Invalid flags, malformed selector or UUID, missing `--` before a dash filename, invalid `--stdin0` framing, or a missing or invalid `--name`. Check syntax with `poros --help`. |
 | `3` | Missing path or object | Source path does not exist, shelf is empty or stopped during `put`, destination `--to` directory is missing, or `remove ID` is unknown. |
 | `4` | Access denied or timeout | Unreadable source or destination permissions, or `open()` exceeded `10 s` waiting on a folder permission prompt. Grant terminal read access or check POSIX permissions. |
 | `5` | Service startup, contention, or unsafe endpoint | `poros` is not paired with `Poros.app`, a copied standalone binary was invoked, another `Poros.app` bundle is running, socket permissions failed verification, or `quit` timed out. Check [Installation and lifecycle](installation.md#troubleshoot-exit-code-5). |
 | `6` | Incompatible protocol version | Running GUI and CLI speak different protocol versions. Quit the running GUI (`pkill -x Poros`) and rebuild or upgrade both executables. |
-| `7` | Rejected type, volume, quota, or object | Directory, special file, non-local volume, batch `>20`, operand `>256`, fallback copy `>128 MiB`, quota `>1 GiB`, destination collision, or Yazi `install`/`doctor` check requiring action. |
+| `7` | Rejected type, volume, quota, or object | Directory, special file, non-local volume, batch `>20`, operand `>256`, fallback copy or `--stdin` input `>128 MiB`, empty `--stdin` input, quota `>1 GiB`, destination collision, or Yazi `install`/`doctor` check requiring action. |
 | `8` | Lost or invalid reply | Connection broke after sending the request or returned invalid framing. **Check `poros status` and `poros list` (and the `--to` directory for `put`) before retrying**, because the operation may have committed. If the item is absent or the app stopped, you can retry safely. |
