@@ -7,7 +7,7 @@ final class ManifestEmptyView: NSView {
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         setAccessibilityRole(.staticText)
-        setAccessibilityLabel("No files staged. Use poros add to stage files.")
+        setAccessibilityLabel("No files staged. Drop files here or use poros add to stage files.")
     }
 
     required init?(coder: NSCoder) {
@@ -19,7 +19,7 @@ final class ManifestEmptyView: NSView {
         theme.background.setFill()
         bounds.fill()
         let line1 = "NO FILES STAGED"
-        let line2 = "poros add <path>"
+        let line2 = "DROP FILES OR poros add <path>"
         let font1 = NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
         let font2 = NSFont.monospacedSystemFont(ofSize: 10, weight: .regular)
         let size1 = PorosText.size(line1, font: font1)
@@ -265,6 +265,82 @@ private final class ManifestFocusOutlineView: NSView {
     }
 }
 
+private final class ManifestDropOverlayView: NSView {
+    var isDropTargeted = false
+    var isStagingDrop = false
+    var listRect: NSRect = .zero
+
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard isDropTargeted || isStagingDrop else { return }
+        let theme = PorosTheme(view: self)
+
+        if isDropTargeted {
+            theme.accent.setFill()
+            NSRect(x: 0, y: 0, width: bounds.width, height: 3).fill()
+            NSRect(x: 0, y: bounds.height - 3, width: bounds.width, height: 3).fill()
+            NSRect(x: 0, y: 0, width: 3, height: bounds.height).fill()
+            NSRect(x: bounds.width - 3, y: 0, width: 3, height: bounds.height).fill()
+
+            theme.background.withAlphaComponent(0.88).setFill()
+            listRect.fill()
+
+            let inner = listRect.insetBy(dx: 6, dy: 6)
+            let framePath = NSBezierPath(rect: inner)
+            framePath.lineWidth = 2
+            theme.accent.setStroke()
+            framePath.stroke()
+
+            let font = NSFont.monospacedSystemFont(ofSize: 11, weight: .bold)
+            let label = "DROP TO STAGE"
+            let size = PorosText.size(label, font: font, kern: 0.4)
+            let pill = NSRect(
+                x: listRect.midX - (size.width + 20) / 2,
+                y: listRect.midY - (size.height + 12) / 2,
+                width: size.width + 20,
+                height: size.height + 12
+            )
+            theme.accent.setFill()
+            pill.fill()
+            PorosText.draw(
+                label,
+                at: CGPoint(x: pill.midX - size.width / 2, y: pill.midY - size.height / 2),
+                font: font,
+                color: theme.onAccent,
+                kern: 0.4
+            )
+        } else if isStagingDrop {
+            theme.accent.setFill()
+            NSRect(x: listRect.minX, y: listRect.minY, width: listRect.width, height: 2).fill()
+
+            let font = NSFont.monospacedSystemFont(ofSize: 10, weight: .bold)
+            let label = "STAGING FILES..."
+            let size = PorosText.size(label, font: font, kern: 0.3)
+            let badge = NSRect(
+                x: listRect.midX - (size.width + 16) / 2,
+                y: listRect.minY + 10,
+                width: size.width + 16,
+                height: size.height + 8
+            )
+            theme.surfaceSelected.setFill()
+            badge.fill()
+            let border = NSBezierPath(rect: badge)
+            border.lineWidth = 1
+            theme.accent.setStroke()
+            border.stroke()
+            PorosText.draw(
+                label,
+                at: CGPoint(x: badge.midX - size.width / 2, y: badge.midY - size.height / 2),
+                font: font,
+                color: theme.accent,
+                kern: 0.3
+            )
+        }
+    }
+}
+
 final class ManifestRootView: NSView, NSTableViewDataSource, NSTableViewDelegate {
     static let width: CGFloat = 320
     static let border: CGFloat = 2
@@ -278,15 +354,19 @@ final class ManifestRootView: NSView, NSTableViewDataSource, NSTableViewDelegate
     static let fixedOutsideList = border * 2 + headerHeight + infoHeight + footerHeight
 
     weak var shelf: Shelf?
+    let dropIntake = DropIntake()
     private let collapseButton = IconButton(icon: .minus)
     private let scrollView = NSScrollView()
     private let tableView = ManifestTableView()
     private let focusOutlineView = ManifestFocusOutlineView()
+    private let dropOverlayView = ManifestDropOverlayView()
     private let emptyView = ManifestEmptyView()
     private let clearButton = ClearButton()
     private let dragButton = DragButton()
     private var activeSessions: [ObjectIdentifier: [UUID]] = [:]
     private(set) var items: [ClipItem] = []
+    private(set) var isDropTargeted = false
+    private(set) var isStagingDrop = false
     private var selectedIDs = Set<UUID>()
     private var windowDragStartMouse: NSPoint?
     private var windowDragStartOrigin: NSPoint?
@@ -346,6 +426,7 @@ final class ManifestRootView: NSView, NSTableViewDataSource, NSTableViewDelegate
         tableView.gridStyleMask = []
         tableView.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
         tableView.setDraggingSourceOperationMask(.copy, forLocal: false)
+        tableView.setDraggingSourceOperationMask([], forLocal: true)
         tableView.dataSource = self
         tableView.delegate = self
         tableView.setAccessibilityLabel("Staged files")
@@ -360,6 +441,16 @@ final class ManifestRootView: NSView, NSTableViewDataSource, NSTableViewDelegate
 
         dragButton.onSelectAll = { [weak self] in self?.selectAll() }
         addSubview(dragButton)
+
+        dropOverlayView.isHidden = true
+        addSubview(dropOverlayView)
+        registerForDraggedTypes(DropIntake.draggedTypes)
+        dropIntake.onStagingStateChange = { [weak self] active in
+            guard let self else { return }
+            self.isStagingDrop = active
+            self.updateDropOverlay()
+        }
+
         collapseButton.nextKeyView = tableView
         tableView.nextKeyView = clearButton
         clearButton.nextKeyView = dragButton
@@ -370,7 +461,56 @@ final class ManifestRootView: NSView, NSTableViewDataSource, NSTableViewDelegate
         self.shelf = shelf
         self.onCollapse = onCollapse
         dragButton.shelf = shelf
+        dropIntake.shelf = shelf
         update(items: shelf.items)
+    }
+
+    private func setDropTargeted(_ targeted: Bool) {
+        guard isDropTargeted != targeted else { return }
+        isDropTargeted = targeted
+        updateDropOverlay()
+    }
+
+    private func updateDropOverlay() {
+        dropOverlayView.isDropTargeted = isDropTargeted
+        dropOverlayView.isStagingDrop = isStagingDrop
+        dropOverlayView.isHidden = !(isDropTargeted || isStagingDrop)
+        dropOverlayView.needsDisplay = true
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard DropIntake.canAccept(sender) else {
+            setDropTargeted(false)
+            return []
+        }
+        setDropTargeted(true)
+        return .copy
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard DropIntake.canAccept(sender) else {
+            setDropTargeted(false)
+            return []
+        }
+        setDropTargeted(true)
+        return .copy
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        setDropTargeted(false)
+    }
+
+    override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        DropIntake.canAccept(sender)
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        setDropTargeted(false)
+        return dropIntake.performDrop(sender)
+    }
+
+    override func draggingEnded(_ sender: NSDraggingInfo) {
+        setDropTargeted(false)
     }
 
     func update(items: [ClipItem]) {
@@ -430,6 +570,8 @@ final class ManifestRootView: NSView, NSTableViewDataSource, NSTableViewDelegate
         scrollView.frame = listRect
         focusOutlineView.frame = listRect
         emptyView.frame = listRect
+        dropOverlayView.frame = bounds
+        dropOverlayView.listRect = listRect
         let selectionY = footerRect.minY + 10
         clearButton.frame = NSRect(
             x: footerRect.maxX - 9 - 44,
@@ -493,6 +635,7 @@ final class ManifestRootView: NSView, NSTableViewDataSource, NSTableViewDelegate
         let theme = PorosTheme(view: self)
         tableView.backgroundColor = theme.background
         updateSelectionVisuals()
+        dropOverlayView.needsDisplay = true
         needsDisplay = true
         subviews.forEach { $0.needsDisplay = true }
     }

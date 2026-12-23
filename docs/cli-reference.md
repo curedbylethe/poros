@@ -162,12 +162,21 @@ poros put 1,3 --as-dir "My Export"
 
 Poros runs as a menu bar accessory app without a Dock icon. Its panels float across Spaces and full-screen apps without activating Poros when opened from the CLI, and honor macOS **Reduce Motion**.
 
-- **Menu bar icon:** Opens a menu with **Show mini window**, **Open manifest**, and **Quit Poros** (`Cmd+Q`).
+- **Drag files in to stage:** Both **Transfer manifest** and the mini panel accept local regular files (`public.file-url`) and promised files (`NSFilePromiseReceiver`) from apps such as Mail, Photos, and Safari.
+  - Dropped items stage off the main thread under the same rules as `poros add` (regular local files only, `<= 256` operands, `<= 20` unique items per batch/shelf, `<= 128 MiB` fallback copy cap, `<= 1 GiB` logical quota, `0o400` permissions, `com.apple.quarantine` preserved, custom xattrs/resource fork/ACL/BSD flags stripped).
+  - Promised files write into a locked `0o700` spool staging directory with a `30 s` fulfillment timeout (`promiseTimeout`), are verified without following symlinks (`O_NOFOLLOW`), and clean up automatically on success, failure, cancellation, or timeout.
+  - Self-drags originating from Poros and non-file payloads (such as web URLs or plain text) are rejected during drag hover. Invalid drops fail atomically without mutating the shelf and show a warning alert; explicit user cancellations stay silent.
+  - Dropping files from protected folders such as **Desktop**, **Documents**, or **Downloads** onto Poros may prompt macOS's per-folder Files & Folders consent for `Poros.app`.
+- **Menu bar icon:** Opens a menu with **Show mini window** (opens an empty `00` / `DROP FILES` drop target when the shelf is empty), **Open manifest**, and **Quit Poros** (`Cmd+Q`).
 - **Mini panel (`235 × 49 pt`, bottom-left):**
-  - Drag the mini panel body to transfer **all** staged entries at once.
+  - Drop local or promised files anywhere on the mini panel to stage them.
+  - Drag the mini panel body (when populated) to transfer **all** staged entries at once.
   - Click the body or the expand arrow on the right to open **Transfer manifest**.
   - **Option-drag** the mini panel body to move it.
+  - Press `Cmd+W` while the mini panel has key focus to hide it, or, when **Transfer manifest** is open, to collapse the manifest.
+  - Clearing or removing the last item from a previously populated shelf auto-hides the mini panel; an empty mini panel opened explicitly from the menu bar stays open until hidden or closed.
 - **Transfer manifest (`320 pt` wide, up to 5 visible rows before scrolling):**
+  - Drop local or promised files anywhere on **Transfer manifest** to stage them.
   - Drag the **POROS** header bar to move the panel.
   - Click **−** or press `Cmd+W` to collapse back to the mini panel (or hide when empty).
   - Click rows to select them (`Cmd`-click or `Shift`-click for multiple rows; `Cmd+A` selects all).

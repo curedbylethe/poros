@@ -2,13 +2,13 @@
 
 [日本語](README_ja.md) · [简体中文](README_zh-CN.md) · [MIT](LICENSE) · [Verification record](verification/README.md)
 
-Poros stages local files from a macOS terminal into a floating shelf as copy-only point-in-time snapshots. Drag files out of the shelf into any app, or run `poros put` to copy them into a directory. Poros never monitors or changes the general clipboard.
+Poros stages local files from a macOS terminal or by dragging local and promised files onto its floating shelf as copy-only point-in-time snapshots. Drag files out of the shelf into any app, or run `poros put` to copy them into a directory. Poros never monitors or changes the general clipboard.
 
 Poros began as a fork of [clip-scylf](https://github.com/hnsol/clip-scylf) by hann-solo. The [GitHub history archive](https://github.com/curedbylethe/poros/tree/forge-history) preserves issues and pull requests from the original Poros repository.
 
 ![Poros demo: select files in Yazi, stage them with ; y, reveal the floating shelf, and drag a staged file into Finder](docs/assets/poros-demo.gif)
 
-Use ordinary regular local files in a trusted single-user account. Other processes running as your user can list, copy, or modify the shelf. Leave Full Disk Access off; see the [verification record](verification/README.md) for native drag coverage.
+Use ordinary regular local files in a trusted single-user account. Other processes running as your user can list, copy, or modify the shelf. Leave Full Disk Access off; dropping files directly from **Desktop**, **Documents**, or **Downloads** onto Poros may trigger macOS's per-folder Files & Folders prompt for `Poros.app`. See the [verification record](verification/README.md) for native drag coverage.
 
 ## Prerequisites
 
@@ -60,7 +60,7 @@ For source builds, custom directories, upgrades, moving `Poros.app`, or uninstal
    rm -rf "$d"
    ```
 
-Editing, renaming, or deleting the original file after `poros add` does not alter staged snapshots. Clearing the shelf or quitting Poros deletes staged snapshots and leaves original files untouched.
+Editing, renaming, or deleting the original file after `poros add` or drag-in staging does not alter staged snapshots. You can also stage files by dragging local files or promised files from apps such as Mail, Photos, and Safari onto **Transfer manifest** or the mini panel (choose **Show mini window** from the menu bar to open it when empty). Clearing the shelf or quitting Poros deletes staged snapshots and leaves original files untouched.
 
 ## Documentation by audience
 

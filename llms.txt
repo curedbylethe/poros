@@ -1,6 +1,6 @@
 # Poros
 
-Poros is a local macOS copy-only file shelf using CLI-owned APFS snapshot staging. The CLI opens regular local files, stages snapshots (`fclonefileat` or bounded `128 MiB` fallback copy), and sends Protocol v4 object descriptors to the menu bar GUI (launched only on `add` or `show`). The shelf keeps up to 20 active entries (`30 s` post-drag/removal retention within a `1 GiB` logical quota) without monitoring the general clipboard. `poros put` exports selected snapshots via `SCM_RIGHTS` read-only descriptors; `poros quit` stops the paired app and clears staged objects.
+Poros is a local macOS copy-only file shelf supporting both CLI-owned APFS snapshot staging (`poros add`) and direct GUI drag-in staging (`public.file-url` and `NSFilePromiseReceiver` on both Transfer Manifest and Mini Panel). The CLI opens regular local files, stages snapshots (`fclonefileat` or bounded `128 MiB` fallback copy), and sends Protocol v4 object descriptors to the menu bar GUI (launched only on `add` or `show`). The shelf keeps up to 20 active entries (`30 s` post-drag/removal retention within a `1 GiB` logical quota) without monitoring the general clipboard. `poros put` exports selected snapshots via `SCM_RIGHTS` read-only descriptors; `poros quit` stops the paired app and clears staged objects. Protocol v4 IPC still carries no source paths; direct GUI drops from protected folders may trigger macOS's per-folder Files & Folders prompt for `Poros.app`.
 
 ## Documentation
 
@@ -27,6 +27,7 @@ Poros is a local macOS copy-only file shelf using CLI-owned APFS snapshot stagin
 - [Per-user Unix socket](Sources/PorosCore/Socket.swift)
 - [SCM_RIGHTS FD transfer shim](Sources/PorosFD/PorosFD.c)
 - [AppKit panels and dragging](Sources/QuickDrop/main.swift)
+- [GUI drag-in intake and promise coordination](Sources/QuickDrop/DropIntake.swift)
 - [Core and spool tests](Tests/PorosCoreTests/)
 - [GUI rendering tests](Tests/PorosGUITests/)
 - [Local installer for Poros.app and the poros symlink](install.sh)

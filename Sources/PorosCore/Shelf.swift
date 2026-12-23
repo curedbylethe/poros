@@ -35,6 +35,11 @@ package struct ValidatedCandidate {
 package struct ValidatedBatch {
     package let batchId: UUID
     package let candidates: [ValidatedCandidate]
+
+    package init(batchId: UUID, candidates: [ValidatedCandidate]) {
+        self.batchId = batchId
+        self.candidates = candidates
+    }
 }
 
 package enum Change {
@@ -153,6 +158,7 @@ package final class Shelf: ObservableObject {
     package func sweepStagingOrphans(now: Date = Date(), ignoreLocklessGrace: Bool = false) {
         guard let (stagingFD, stagingDev) = try? openVerifiedDir(path: layout.stagingDir) else { return }
         defer { close(stagingFD) }
+        guard flock(stagingFD, LOCK_EX | LOCK_NB) == 0 else { return }
         let scanFD = dup(stagingFD)
         guard scanFD >= 0, let dir = fdopendir(scanFD) else {
             if scanFD >= 0 { close(scanFD) }
@@ -183,7 +189,7 @@ package final class Shelf: ObservableObject {
                 close(lockFD)
                 close(subFD)
                 if locked {
-                    removeChildDirSafely(parentFD: stagingFD, name: name, expectedDev: stagingDev, maxDepth: 2)
+                    removeChildDirSafely(parentFD: stagingFD, name: name, expectedDev: stagingDev, maxDepth: 32)
                 }
             } else {
                 close(subFD)
@@ -192,7 +198,7 @@ package final class Shelf: ObservableObject {
                         + TimeInterval(dirInfo.st_mtimespec.tv_nsec) / 1_000_000_000
                 )
                 if ignoreLocklessGrace || now.timeIntervalSince(mtime) >= policy.stagingLocklessGrace {
-                    removeChildDirSafely(parentFD: stagingFD, name: name, expectedDev: stagingDev, maxDepth: 2)
+                    removeChildDirSafely(parentFD: stagingFD, name: name, expectedDev: stagingDev, maxDepth: 32)
                 }
             }
         }

@@ -31,7 +31,11 @@ final class MiniExpandButton: HoverControl {
 final class MiniRootView: NSView {
     private let dragView = MiniDragView()
     private let expandButton = MiniExpandButton()
+    let dropIntake = DropIntake()
     private(set) var items: [ClipItem] = []
+    private(set) var isDropTargeted = false
+    private(set) var isStagingDrop = false
+    var onDropHighlightChange: ((Bool) -> Void)?
     var onExpand: (() -> Void)? {
         didSet {
             dragView.onExpand = onExpand
@@ -47,6 +51,11 @@ final class MiniRootView: NSView {
         addSubview(expandButton)
         dragView.frame = NSRect(x: 2, y: 2, width: 193, height: 45)
         expandButton.frame = NSRect(x: 195, y: 2, width: 38, height: 45)
+        registerForDraggedTypes(DropIntake.draggedTypes)
+        dropIntake.onStagingStateChange = { [weak self] active in
+            self?.isStagingDrop = active
+            self?.needsDisplay = true
+        }
         setAccessibilityRole(.group)
     }
 
@@ -56,20 +65,67 @@ final class MiniRootView: NSView {
 
     func configure(shelf: Shelf) {
         dragView.shelf = shelf
+        dropIntake.shelf = shelf
     }
 
     func configure(items: [ClipItem], isInactive: Bool) {
         self.items = items
         dragView.items = items
         dragView.isInactive = isInactive
-        dragView.setAccessibilityLabel(
-            "Drag all staged files, \(items.count) staged, \(PorosFormat.totalMegabytes(items)) MB"
-        )
+        if items.isEmpty {
+            dragView.setAccessibilityLabel("Empty shelf. Drop files here to stage, or click to open the transfer manifest.")
+        } else {
+            dragView.setAccessibilityLabel(
+                "Drag all staged files, \(items.count) staged, \(PorosFormat.totalMegabytes(items)) MB, or drop files to stage"
+            )
+        }
         dragView.setAccessibilityEnabled(!isInactive)
         expandButton.setAccessibilityLabel("Toggle expanded manifest")
         window?.invalidateCursorRects(for: dragView)
         needsDisplay = true
         subviews.forEach { $0.needsDisplay = true }
+    }
+
+    private func setDropTargeted(_ targeted: Bool) {
+        guard isDropTargeted != targeted else { return }
+        isDropTargeted = targeted
+        onDropHighlightChange?(targeted)
+        needsDisplay = true
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard DropIntake.canAccept(sender) else {
+            setDropTargeted(false)
+            return []
+        }
+        setDropTargeted(true)
+        return .copy
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard DropIntake.canAccept(sender) else {
+            setDropTargeted(false)
+            return []
+        }
+        setDropTargeted(true)
+        return .copy
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        setDropTargeted(false)
+    }
+
+    override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        DropIntake.canAccept(sender)
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        setDropTargeted(false)
+        return dropIntake.performDrop(sender)
+    }
+
+    override func draggingEnded(_ sender: NSDraggingInfo) {
+        setDropTargeted(false)
     }
 
     override func viewDidChangeEffectiveAppearance() {
@@ -80,11 +136,12 @@ final class MiniRootView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let theme = PorosTheme(view: self)
-        theme.background.setFill()
+        (isDropTargeted ? theme.surfaceSelected : theme.background).setFill()
         bounds.fill()
 
         let counterRect = NSRect(x: 2, y: 2, width: 55, height: bounds.height - 4)
-        theme.accent.setFill()
+        let counterAccent = !items.isEmpty || isDropTargeted
+        (counterAccent ? theme.accent : theme.unselected).setFill()
         counterRect.fill()
         let count = PorosFormat.count(items.count)
         let counterFont = NSFont.monospacedDigitSystemFont(ofSize: 28, weight: .bold)
@@ -96,16 +153,34 @@ final class MiniRootView: NSView {
                 y: counterRect.midY - countSize.height / 2 - 1
             ),
             font: counterFont,
-            color: theme.onAccent,
+            color: counterAccent ? theme.onAccent : theme.unselectedText,
             kern: -1.4
         )
 
         let brandFont = NSFont.systemFont(ofSize: 12, weight: .bold)
         let brand = "POROS / "
         let brandSize = PorosText.size(brand, font: brandFont, kern: 0.24)
-        let metaFont = NSFont.monospacedSystemFont(ofSize: 9, weight: .regular)
-        let meta = "\(PorosFormat.totalMegabytes(items)) MB · STAGED"
-        let metaSize = PorosText.size(meta, font: metaFont)
+        let metaText: String
+        let metaFont: NSFont
+        let metaColor: NSColor
+        if isDropTargeted {
+            metaText = "DROP TO STAGE"
+            metaFont = NSFont.monospacedSystemFont(ofSize: 9, weight: .bold)
+            metaColor = theme.accent
+        } else if isStagingDrop {
+            metaText = "STAGING..."
+            metaFont = NSFont.monospacedSystemFont(ofSize: 9, weight: .bold)
+            metaColor = theme.accent
+        } else if items.isEmpty {
+            metaText = "DROP FILES"
+            metaFont = NSFont.monospacedSystemFont(ofSize: 9, weight: .regular)
+            metaColor = theme.mutedInk
+        } else {
+            metaText = "\(PorosFormat.totalMegabytes(items)) MB · STAGED"
+            metaFont = NSFont.monospacedSystemFont(ofSize: 9, weight: .regular)
+            metaColor = theme.mutedInk
+        }
+        let metaSize = PorosText.size(metaText, font: metaFont)
         let lineGap: CGFloat = 3
         let totalHeight = brandSize.height + lineGap + metaSize.height
         let top = 2 + (bounds.height - 4 - totalHeight) / 2
@@ -122,13 +197,13 @@ final class MiniRootView: NSView {
             color: theme.foreground
         )
         PorosText.draw(
-            meta,
+            metaText,
             at: CGPoint(x: infoX, y: top + brandSize.height + lineGap),
             font: metaFont,
-            color: theme.mutedInk
+            color: metaColor
         )
 
-        theme.strong.setFill()
+        (isDropTargeted ? theme.accent : theme.strong).setFill()
         NSRect(x: 0, y: 0, width: bounds.width, height: 2).fill()
         NSRect(x: 0, y: bounds.height - 2, width: bounds.width, height: 2).fill()
         NSRect(x: 0, y: 0, width: 2, height: bounds.height).fill()

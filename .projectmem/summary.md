@@ -1,6 +1,6 @@
 # projectmem - poros
 
-_Last updated: 2026-12-20_
+_Last updated: 2026-12-22_
 
 ## Project purpose
 **[日本語のドキュメントは README_ja.md にあります →](README_ja.md)**
@@ -39,6 +39,7 @@ _Last updated: 2026-12-20_
 - Package the Yazi adapter inside signed Poros.app Resources for issue #13. Users explicitly copy the plugin and merge bindings. Native Yazi Put sends the displayed snapshot UUIDs and captured active directory to the CLI. [examples/yazi/poros.yazi/main.lua]
 - Put --as-dir accepts one basename under --to or the working directory. The CLI publishes its existing private staging directory with an exclusive rename after all copies succeed. Existing destinations are rejected and stdout keeps the JSON basename array. [Sources/PorosCore/Put.swift:79]
 - Yazi integration installs from Poros.app with exclusive publication. Doctor checks inherited PATH, the PTY-tested Yazi 26.9.1, bundled plugin bytes, and static Yank/Put keymap conflicts. Users merge the printed bindings.
+- GUI drag-in stages user-dropped local regular files and NSFilePromiseReceiver promised files directly via SpoolStager on both Transfer Manifest and Mini Panel (including empty Mini Panel via menu bar Show mini window). Protocol v4 IPC remains path-free; Poros.app keeps zero entitlements, no FDA...
 
 ## Notes
 - Verified the public Poros v1.0.0 release has no uploaded binaries. A clean isolated Homebrew prefix tapped curedbylethe/tap from GitHub, built the published formula, passed brew test with bundle signature validation, and printed poros 1.0.0.
@@ -61,9 +62,9 @@ _Last updated: 2026-12-20_
 - `Sources/QuickDrop/Controls.swift`
 - `verification/yazi.py`
 - `AGENTS.md`
+- `Sources/PorosCore/Spool.swift`
 - `llms.txt`
 - `Sources/QuickDrop/MiniView.swift`
-- `Sources/PorosCore/Spool.swift`
 - `Sources/PorosCore/Put.swift`
 - `CLAUDE.md`
 - `verification/install.zsh`
@@ -72,7 +73,7 @@ _Last updated: 2026-12-20_
 - `verification/decision-record.md`
 - `Tools/generate-assets.swift`
 - `Sources/poros/Yazi.swift`
-- `Resources/AppIcon.icns`
+- `Resources/AppIcon.png`
 
 ## Open questions
 - None logged yet.

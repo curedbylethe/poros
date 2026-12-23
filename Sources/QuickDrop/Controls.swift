@@ -301,7 +301,7 @@ final class DragButton: NSView, NSDraggingSource {
         _ session: NSDraggingSession,
         sourceOperationMaskFor context: NSDraggingContext
     ) -> NSDragOperation {
-        .copy
+        context == .outsideApplication ? .copy : []
     }
 
     func draggingSession(
@@ -352,7 +352,8 @@ final class MiniDragView: NSView, NSDraggingSource {
     }
 
     override func resetCursorRects() {
-        addCursorRect(bounds, cursor: isInactive ? .arrow : .openHand)
+        let cursor: NSCursor = isInactive ? .arrow : (items.isEmpty ? .pointingHand : .openHand)
+        addCursorRect(bounds, cursor: cursor)
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -416,7 +417,7 @@ final class MiniDragView: NSView, NSDraggingSource {
         _ session: NSDraggingSession,
         sourceOperationMaskFor context: NSDraggingContext
     ) -> NSDragOperation {
-        .copy
+        context == .outsideApplication ? .copy : []
     }
 
     func draggingSession(

@@ -7,7 +7,7 @@ Poros is derived from upstream `hnsol/clip-scylf` `97bc3b4` under the [MIT licen
 Poros uses **CLI-owned APFS snapshot staging** (Candidate E, Protocol v4):
 
 - **No original paths on GUI IPC:** The CLI validates and opens regular local (`MNT_LOCAL`) files, stages snapshots via `fclonefileat` (or bounded `128 MiB` descriptor copy on `EXDEV`/`ENOTSUP`/`EOPNOTSUPP`), hardens permissions (`0o400`, `nlink=1`, BSD flags cleared, ACLs/custom xattrs/`com.apple.ResourceFork` stripped, `com.apple.quarantine` preserved), closes source fds, and passes only `{batchId, objects: [{objectId, filename, size, method}]}` to the GUI.
-- **Zero GUI folder privileges:** `Poros.app` stays unsandboxed with zero entitlements, zero bookmarks, no App Group, no document-open handlers, no FDA request, and no general clipboard access.
+- **GUI file-access boundary:** `Poros.app` stays unsandboxed with zero entitlements, zero bookmarks, no App Group, no document-open handlers, no FDA request, and no general clipboard access. For CLI `poros add`, the GUI never opens original paths. For direct user drag-in drops, `Poros.app` opens dropped local files (or receives `NSFilePromiseReceiver` files into a locked `0o700` spool directory verified with `O_NOFOLLOW`) to stage hardened snapshots; dropping from `Desktop`, `Documents`, or `Downloads` may trigger macOS's per-folder Files & Folders consent prompt for `Poros.app`. Protocol v4 IPC still carries no source paths.
 - **Same-account UID risk:** Private `0700` spool/root directories and `0600` Unix sockets isolate **other** macOS user accounts only. They do **not** authenticate processes running under the same UID. Under ad-hoc signing, another process in the same user account can query `list`, copy with `put`, mutate `clear`/`remove`, stage readable files, or impersonate the server. Strong same-account authentication requires a stable team-anchored signing identity.
 - **Concurrent source edits:** `fclonefileat` captures a point-in-time kernel clone; fallback `descriptorCopy` reads in `256 KiB` chunks and can observe torn bytes if the source is mutated mid-copy.
 - **Unattended CLI TCC timeout:** `open()` is bounded at `10 s` so detached processes blocked on `tccd` `AUTHREQ_PROMPTING` fail closed with exit `4` instead of hanging indefinitely.
@@ -58,6 +58,12 @@ Automated tests do **not** establish interactive AppKit drag-and-drop receipt in
 3. Drag from the mini panel body (the count and staged-size surface), then `poros show` and drag individual/multiple rows from the expanded panel into `receiver.html`, Finder, and a disposable Mail draft (discard without sending). Verify receiver filename, byte count, and SHA-256 match the original source.
 4. Test `Esc` drag cancel (confirm zero delivered files) and `receiver.html` 10 s delayed read combined with immediate `poros clear` (confirm read succeeds within the `30 s` grace window and fails after grace expires).
 5. Test Space/full-screen visibility and confirm `poros hide` hides both panels without altering shelf items.
+6. **Drag-in manual checks (with Full Disk Access off):**
+   - With shelf empty, choose **Show mini window** from the menu bar, confirm `00` / `DROP FILES` renders, drop a local file from Finder, confirm it stages and updates the count, and press `Cmd+W` when focused to hide.
+   - Drop local files (and a mixed batch) onto **Transfer manifest** and the mini panel, confirm hover highlight renders in light and dark appearances, verify `poros list --json` and `poros put` round-trip SHA-256 parity with sources, and verify editing/deleting sources afterward does not affect snapshots.
+   - Drop a file from `~/Desktop`, `~/Documents`, or `~/Downloads` onto Poros to verify macOS's per-folder Files & Folders prompt (and clean alert failure if denied).
+   - Drag a promised file from Mail, Photos, or Safari onto Poros, confirm staging indicator appears, snapshot commits with matching content, and `spool/staging/` has no leftover directories afterward.
+   - Confirm dropping a directory shows a warning alert without mutating the shelf, and dragging an item from Poros onto itself is rejected during hover.
 
 | OS / signer / terminal | FDA and folder consents | Location / surface | CLI exit | Drag start | Receiver / version | Name / SHA-256 / failure |
 |---|---|---|---|---|---|---|

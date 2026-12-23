@@ -2,13 +2,13 @@
 
 [English](README.md) · [简体中文](README_zh-CN.md) · [MIT](LICENSE) · [検証記録](verification/README.md)
 
-ターミナルからローカルファイルをコピー専用の時点スナップショット（`NSDragOperation.copy`）として登録し、macOS のフローティングパネルから他アプリへドラッグしたり、`poros put` でディレクトリへコピーしたりできます。一般クリップボードの監視や変更は行いません。
+ターミナルからローカルファイルを追加するか、ローカルファイルや他アプリのファイルプロミスをフローティングパネルへドラッグして、コピー専用の時点スナップショット（`NSDragOperation.copy`）として登録できます。シェルフから他アプリへドラッグしたり、`poros put` でディレクトリへコピーしたりできます。一般クリップボードの監視や変更は行いません。
 
 Poros は hann-solo の [clip-scylf](https://github.com/hnsol/clip-scylf) をフォークして始まりました。[GitHub 履歴アーカイブ](https://github.com/curedbylethe/poros/tree/forge-history)には、当初の Poros リポジトリの Issue とプルリクエストが保存されています。
 
 ![Poros デモ: Yazi でファイルを選択し ; y でステージングしてフローティングパネルから Finder へドラッグ転送する流れ](docs/assets/poros-demo.gif)
 
-信頼できる単一ユーザーアカウントで通常のローカルファイルに使用してください。同じユーザーで動く他のプロセスはシェルフの取得・コピー・変更ができます。フルディスクアクセスはオフのまま使用してください。ドラッグ受領の確認状況は[検証記録](verification/README.md)を参照してください。
+信頼できる単一ユーザーアカウントで通常のローカルファイルに使用してください。同じユーザーで動く他のプロセスはシェルフの取得・コピー・変更ができます。フルディスクアクセスはオフのまま使用してください。**Desktop**・**Documents**・**Downloads** から Poros へ直接ドラッグすると、macOS のフォルダ単位の「ファイルとフォルダ」確認が表示される場合があります。ドラッグ受領の確認状況は[検証記録](verification/README.md)を参照してください。
 
 ## 必要環境
 
@@ -60,7 +60,7 @@ Homebrew 7 では、先に `brew trust --formula curedbylethe/tap/poros` の実�
    rm -rf "$d"
    ```
 
-`poros add` 後に元ファイルを編集・移動・削除しても、ステージ済みのスナップショットは変わりません。`clear` や `quit` は元ファイルには一切触れません。
+`poros add` やドラッグ登録の後に元ファイルを編集・移動・削除しても、ステージ済みのスナップショットは変わりません。**Transfer manifest** やミニパネル（空の状態でもメニューバーの **Show mini window** で表示可能）へローカルファイルや Mail・Photos・Safari などのプロミスファイルをドラッグして登録することもできます。`clear` や `quit` は元ファイルには一切触れません。
 
 ## スナップショット動作と主なコマンド
 

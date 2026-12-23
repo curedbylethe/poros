@@ -14,6 +14,7 @@ package struct SpoolPolicy {
     package var maxTotalBytes: UInt64 = 1024 * 1024 * 1024
     package var retentionGrace: TimeInterval = 30.0
     package var openTimeout: TimeInterval = 10.0
+    package var promiseTimeout: TimeInterval = 30.0
     package var stagingLocklessGrace: TimeInterval = 5.0
 
     package static let quarantineXattr = "com.apple.quarantine"
@@ -28,6 +29,7 @@ package struct SpoolPolicy {
         maxTotalBytes: UInt64 = 1024 * 1024 * 1024,
         retentionGrace: TimeInterval = 30.0,
         openTimeout: TimeInterval = 10.0,
+        promiseTimeout: TimeInterval = 30.0,
         stagingLocklessGrace: TimeInterval = 5.0
     ) {
         self.maxOperands = maxOperands
@@ -37,6 +39,7 @@ package struct SpoolPolicy {
         self.maxTotalBytes = maxTotalBytes
         self.retentionGrace = retentionGrace
         self.openTimeout = openTimeout
+        self.promiseTimeout = promiseTimeout
         self.stagingLocklessGrace = stagingLocklessGrace
     }
 }
@@ -295,6 +298,16 @@ package enum SpoolStager {
         case failed(Int32)
     }
 
+    package struct SourceInput {
+        package let path: String
+        package let followSymlinks: Bool
+
+        package init(path: String, followSymlinks: Bool = true) {
+            self.path = path
+            self.followSymlinks = followSymlinks
+        }
+    }
+
     package struct OpenedSource {
         package let fd: Int32
         package let filename: String
@@ -302,6 +315,178 @@ package enum SpoolStager {
         package let operandIndex: Int
         fileprivate let key: FileKey
         fileprivate var isStream = false
+    }
+
+    package final class PromiseStagingArea {
+        package let batchId: UUID
+        package let layout: SpoolLayout
+        package let incomingURL: URL
+        private let stagingDev: dev_t
+        private let incomingDev: dev_t
+        private let incomingIno: ino_t
+        private let canonicalIncomingPath: String
+        private let stateLock = NSLock()
+        private var incomingFD: Int32
+        private var lockFD: Int32
+        private var cleaned = false
+
+        fileprivate init(
+            batchId: UUID,
+            layout: SpoolLayout,
+            incomingURL: URL,
+            canonicalIncomingPath: String,
+            stagingDev: dev_t,
+            incomingDev: dev_t,
+            incomingIno: ino_t,
+            incomingFD: Int32,
+            lockFD: Int32
+        ) {
+            self.batchId = batchId
+            self.layout = layout
+            self.incomingURL = incomingURL
+            self.canonicalIncomingPath = canonicalIncomingPath
+            self.stagingDev = stagingDev
+            self.incomingDev = incomingDev
+            self.incomingIno = incomingIno
+            self.incomingFD = incomingFD
+            self.lockFD = lockFD
+        }
+
+        deinit {
+            cleanup()
+        }
+
+        package func verifyPromisedFile(_ url: URL) throws -> String {
+            guard url.isFileURL else { throw Failure.rejected }
+            if let host = url.host, !host.isEmpty, host.caseInsensitiveCompare("localhost") != .orderedSame {
+                throw Failure.rejected
+            }
+            let filename = url.lastPathComponent
+            guard SpoolLayout.isValidFilename(filename) else { throw Failure.rejected }
+
+            // Hold the lock through fstatat so a racing cleanup() cannot close the FD first.
+            stateLock.lock()
+            defer { stateLock.unlock() }
+            let currentIncomingFD = incomingFD
+            guard !cleaned, currentIncomingFD >= 0 else { throw Failure.rejected }
+
+            let parentPath = url.deletingLastPathComponent().path
+            let parentFD = Darwin.open(parentPath, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+            guard parentFD >= 0 else { throw Failure.rejected }
+            defer { close(parentFD) }
+
+            var parentInfo = stat()
+            guard fstat(parentFD, &parentInfo) == 0,
+                  parentInfo.st_dev == incomingDev,
+                  parentInfo.st_ino == incomingIno else {
+                throw Failure.rejected
+            }
+
+            var st = stat()
+            let rc = filename.withCString { cName in
+                fstatat(currentIncomingFD, cName, &st, AT_SYMLINK_NOFOLLOW)
+            }
+            guard rc == 0,
+                  (st.st_mode & S_IFMT) == S_IFREG,
+                  st.st_uid == geteuid(),
+                  st.st_dev == stagingDev,
+                  st.st_nlink == 1 else {
+                throw Failure.rejected
+            }
+
+            return canonicalIncomingPath + "/" + filename
+        }
+
+        package func cleanup() {
+            stateLock.lock()
+            if cleaned {
+                stateLock.unlock()
+                return
+            }
+            cleaned = true
+            let fdIncoming = incomingFD
+            let fdLock = lockFD
+            incomingFD = -1
+            lockFD = -1
+            stateLock.unlock()
+
+            if fdIncoming >= 0 { close(fdIncoming) }
+            if fdLock >= 0 { close(fdLock) }
+            if let (stagingFD, verifiedDev) = try? openVerifiedDir(path: layout.stagingDir) {
+                defer { close(stagingFD) }
+                removeChildDirSafely(
+                    parentFD: stagingFD,
+                    name: batchId.uuidString,
+                    expectedDev: verifiedDev,
+                    maxDepth: 32
+                )
+            }
+        }
+    }
+
+    package static func createPromiseStagingArea(layout: SpoolLayout) throws -> PromiseStagingArea {
+        try layout.ensureSpoolDirs()
+        let (stagingFD, stagingDev) = try openVerifiedDir(path: layout.stagingDir)
+        defer { close(stagingFD) }
+        guard flock(stagingFD, LOCK_SH) == 0 else { throw Failure.unavailable }
+
+        let batchId = UUID()
+        let batchName = batchId.uuidString
+        guard batchName.withCString({ mkdirat(stagingFD, $0, 0o700) }) == 0 else {
+            throw Failure.unavailable
+        }
+
+        var lockFD: Int32 = -1
+        var incomingFD: Int32 = -1
+        var committed = false
+        defer {
+            if !committed {
+                if incomingFD >= 0 { close(incomingFD) }
+                if lockFD >= 0 { close(lockFD) }
+                removeChildDirSafely(parentFD: stagingFD, name: batchName, expectedDev: stagingDev, maxDepth: 32)
+            }
+        }
+
+        let batchFD = try openVerifiedSubdir(parentFD: stagingFD, name: batchName, expectedDev: stagingDev)
+        defer { close(batchFD) }
+
+        lockFD = openat(batchFD, ".lock", O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard lockFD >= 0, flock(lockFD, LOCK_EX | LOCK_NB) == 0 else {
+            throw Failure.unavailable
+        }
+        guard flock(stagingFD, LOCK_UN) == 0 else { throw Failure.unavailable }
+
+        guard mkdirat(batchFD, "incoming", 0o700) == 0 else {
+            throw Failure.unavailable
+        }
+        incomingFD = try openVerifiedSubdir(parentFD: batchFD, name: "incoming", expectedDev: stagingDev)
+
+        var incomingInfo = stat()
+        guard fstat(incomingFD, &incomingInfo) == 0 else {
+            throw Failure.unavailable
+        }
+
+        var pathBuffer = [CChar](repeating: 0, count: Int(PATH_MAX))
+        guard fcntl(incomingFD, F_GETPATH, &pathBuffer) == 0 else {
+            throw Failure.unavailable
+        }
+        let canonicalPath = String(cString: pathBuffer)
+        guard !canonicalPath.isEmpty else {
+            throw Failure.unavailable
+        }
+
+        committed = true
+        return PromiseStagingArea(
+            batchId: batchId,
+            layout: layout,
+            incomingURL: URL(fileURLWithPath: canonicalPath, isDirectory: true),
+            canonicalIncomingPath: canonicalPath,
+            stagingDev: stagingDev,
+            incomingDev: incomingInfo.st_dev,
+            incomingIno: incomingInfo.st_ino,
+            incomingFD: incomingFD,
+            lockFD: lockFD
+        )
     }
 
     package final class PreparedBatch {
@@ -384,12 +569,17 @@ package enum SpoolStager {
 
     private static let openQueue = DispatchQueue(label: "poros.open", qos: .userInitiated, attributes: .concurrent)
 
-    private static func openSourceWithTimeout(path: String, timeout: TimeInterval) -> OpenOutcome {
+    private static func openSourceWithTimeout(
+        path: String,
+        followSymlinks: Bool,
+        timeout: TimeInterval
+    ) -> OpenOutcome {
         let state = OpenState()
         let done = DispatchSemaphore(value: 0)
+        let flags = O_RDONLY | O_NONBLOCK | O_CLOEXEC | (followSymlinks ? 0 : O_NOFOLLOW)
 
         openQueue.async {
-            let fd = Darwin.open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
+            let fd = Darwin.open(path, flags)
             let err = fd < 0 ? errno : 0
             if state.complete(fd: fd, err: err) && fd >= 0 {
                 close(fd)
@@ -408,7 +598,19 @@ package enum SpoolStager {
         cwd: String = FileManager.default.currentDirectoryPath,
         policy: SpoolPolicy = .defaultPolicy
     ) throws -> [OpenedSource] {
-        guard !rawPaths.isEmpty, rawPaths.count <= policy.maxOperands else {
+        try openAndValidateSources(
+            rawPaths.map { SourceInput(path: $0, followSymlinks: true) },
+            cwd: cwd,
+            policy: policy
+        )
+    }
+
+    package static func openAndValidateSources(
+        _ inputs: [SourceInput],
+        cwd: String = FileManager.default.currentDirectoryPath,
+        policy: SpoolPolicy = .defaultPolicy
+    ) throws -> [OpenedSource] {
+        guard !inputs.isEmpty, inputs.count <= policy.maxOperands else {
             throw Failure.rejected
         }
 
@@ -421,7 +623,8 @@ package enum SpoolStager {
         }
 
         do {
-            for (index, raw) in rawPaths.enumerated() {
+            for (index, input) in inputs.enumerated() {
+                let raw = input.path
                 guard !raw.isEmpty, !raw.utf8.contains(0) else {
                     throw PathFailure(failure: .rejected, index: index)
                 }
@@ -431,12 +634,19 @@ package enum SpoolStager {
                 }
 
                 let fd: Int32
-                switch openSourceWithTimeout(path: absPath, timeout: policy.openTimeout) {
+                switch openSourceWithTimeout(
+                    path: absPath,
+                    followSymlinks: input.followSymlinks,
+                    timeout: policy.openTimeout
+                ) {
                 case .opened(let openedFD):
                     fd = openedFD
                 case .failed(let err):
                     if err == ETIMEDOUT {
                         throw PathFailure(failure: .denied, index: index, timedOut: true)
+                    }
+                    if err == ELOOP && !input.followSymlinks {
+                        throw PathFailure(failure: .rejected, index: index)
                     }
                     let failure: Failure = (err == ENOENT || err == ENOTDIR) ? .missing : .denied
                     throw PathFailure(failure: failure, index: index)
@@ -515,6 +725,7 @@ package enum SpoolStager {
         try layout.ensureSpoolDirs()
         let (stagingFD, stagingDev) = try openVerifiedDir(path: layout.stagingDir)
         defer { close(stagingFD) }
+        guard flock(stagingFD, LOCK_SH) == 0 else { throw Failure.unavailable }
 
         let batchId = UUID()
         let batchName = batchId.uuidString
@@ -540,6 +751,7 @@ package enum SpoolStager {
         guard lockFD >= 0, flock(lockFD, LOCK_EX | LOCK_NB) == 0 else {
             throw Failure.unavailable
         }
+        guard flock(stagingFD, LOCK_UN) == 0 else { throw Failure.unavailable }
 
         var refs: [StagedRef] = []
         var operandIndices: [Int] = []

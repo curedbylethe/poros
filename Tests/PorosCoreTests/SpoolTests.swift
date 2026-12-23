@@ -410,6 +410,31 @@ final class SpoolTests: XCTestCase {
         XCTAssertFalse(files.fileExists(atPath: liveObjPath))
     }
 
+    func testSweepDoesNotRemoveBatchWhileItsLockIsBeingCreated() throws {
+        try layout.ensureSpoolDirs()
+        let stagingFD = open(layout.stagingDir, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        XCTAssertGreaterThanOrEqual(stagingFD, 0)
+        defer { close(stagingFD) }
+        XCTAssertEqual(flock(stagingFD, LOCK_SH), 0)
+
+        let batch = layout.stagingDir + "/" + UUID().uuidString
+        try files.createDirectory(atPath: batch, withIntermediateDirectories: false)
+        let lockFD = open(batch + "/.lock", O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)
+        XCTAssertGreaterThanOrEqual(lockFD, 0)
+        defer { close(lockFD) }
+
+        let shelf = Shelf(layout: layout)
+        shelf.sweepStagingOrphans()
+        XCTAssertTrue(files.fileExists(atPath: batch + "/.lock"))
+        XCTAssertEqual(flock(lockFD, LOCK_EX | LOCK_NB), 0)
+        XCTAssertEqual(flock(stagingFD, LOCK_UN), 0)
+        shelf.sweepStagingOrphans()
+        XCTAssertTrue(files.fileExists(atPath: batch + "/.lock"))
+        XCTAssertEqual(flock(lockFD, LOCK_UN), 0)
+        shelf.sweepStagingOrphans()
+        XCTAssertFalse(files.fileExists(atPath: batch))
+    }
+
     func testLogicalByteQuota() throws {
         let policy = SpoolPolicy(maxTotalBytes: 1024, retentionGrace: 1.0)
         let shelf = Shelf(layout: layout, policy: policy)
@@ -449,5 +474,102 @@ final class SpoolTests: XCTestCase {
         )
         XCTAssertEqual(shelf.activeBytes, 600)
         XCTAssertEqual(shelf.retiredBytes, 0)
+    }
+
+    func testOpenAndValidateSourcesNoFollowRejectsSymlink() throws {
+        let target = root + "/regular.txt"
+        try "hello".write(toFile: target, atomically: true, encoding: .utf8)
+        let link = root + "/link.txt"
+        try files.createSymbolicLink(atPath: link, withDestinationPath: target)
+
+        let regular = try SpoolStager.openAndValidateSources(
+            [SpoolStager.SourceInput(path: target, followSymlinks: false)],
+            cwd: root
+        )
+        XCTAssertEqual(regular.count, 1)
+        for src in regular { close(src.fd) }
+
+        XCTAssertThrowsError(try SpoolStager.openAndValidateSources(
+            [SpoolStager.SourceInput(path: link, followSymlinks: false)],
+            cwd: root
+        )) {
+            XCTAssertEqual(($0 as? PathFailure)?.failure, .rejected)
+            XCTAssertEqual(($0 as? PathFailure)?.index, 0)
+        }
+    }
+
+    func testPromiseStagingAreaVerificationLifecycleAndOrphanRecovery() throws {
+        let policy = SpoolPolicy(stagingLocklessGrace: 5.0)
+        XCTAssertEqual(policy.promiseTimeout, 30.0)
+        let shelf = Shelf(layout: layout, policy: policy)
+
+        let area = try SpoolStager.createPromiseStagingArea(layout: layout)
+        let incoming = area.incomingURL
+        var dirStat = stat()
+        XCTAssertEqual(lstat(incoming.path, &dirStat), 0)
+        XCTAssertEqual(dirStat.st_mode & 0o777, 0o700)
+
+        let validFile = incoming.appendingPathComponent("promised.txt")
+        try "promised-bytes".write(to: validFile, atomically: true, encoding: .utf8)
+        let verifiedPath = try area.verifyPromisedFile(validFile)
+        XCTAssertEqual(verifiedPath, incoming.path + "/promised.txt")
+
+        let outside = root + "/outside.txt"
+        try "outside".write(toFile: outside, atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try area.verifyPromisedFile(URL(fileURLWithPath: outside))) {
+            XCTAssertEqual($0 as? Failure, .rejected)
+        }
+
+        let sym = incoming.appendingPathComponent("sym.txt")
+        try files.createSymbolicLink(atPath: sym.path, withDestinationPath: outside)
+        XCTAssertThrowsError(try area.verifyPromisedFile(sym)) {
+            XCTAssertEqual($0 as? Failure, .rejected)
+        }
+
+        let hard = incoming.appendingPathComponent("hard.txt")
+        XCTAssertEqual(link(outside, hard.path), 0)
+        XCTAssertThrowsError(try area.verifyPromisedFile(hard)) {
+            XCTAssertEqual($0 as? Failure, .rejected)
+        }
+
+        let subdir = incoming.appendingPathComponent("folder")
+        try files.createDirectory(at: subdir, withIntermediateDirectories: false)
+        XCTAssertThrowsError(try area.verifyPromisedFile(subdir)) {
+            XCTAssertEqual($0 as? Failure, .rejected)
+        }
+
+        let remoteHost = try XCTUnwrap(URL(string: "file://otherhost" + validFile.path))
+        XCTAssertThrowsError(try area.verifyPromisedFile(remoteHost)) {
+            XCTAssertEqual($0 as? Failure, .rejected)
+        }
+
+        // Live locked area must survive sweepStagingOrphans.
+        let batchPath = layout.stagingDir + "/" + area.batchId.uuidString
+        shelf.sweepStagingOrphans(now: Date())
+        XCTAssertTrue(files.fileExists(atPath: batchPath))
+
+        // Cleanup removes batch directory and is idempotent.
+        area.cleanup()
+        area.cleanup()
+        XCTAssertFalse(files.fileExists(atPath: batchPath))
+
+        // Simulate crashed area whose .lock is unlocked: sweepStagingOrphans cleans it.
+        let orphanArea = try SpoolStager.createPromiseStagingArea(layout: layout)
+        let orphanBatchPath = layout.stagingDir + "/" + orphanArea.batchId.uuidString
+        let lockPath = orphanBatchPath + "/.lock"
+        let nestedDir = orphanArea.incomingURL.appendingPathComponent(
+            (0..<12).map { "d\($0)" }.joined(separator: "/")
+        )
+        try files.createDirectory(at: nestedDir, withIntermediateDirectories: true)
+        try "x".write(to: nestedDir.appendingPathComponent("file.txt"), atomically: true, encoding: .utf8)
+        XCTAssertTrue(files.fileExists(atPath: lockPath))
+        // Copy batch to a sibling dir with unlocked .lock so orphanArea keeps owning its own lock until cleanup.
+        let crashedId = UUID().uuidString
+        let crashedPath = layout.stagingDir + "/" + crashedId
+        try files.copyItem(atPath: orphanBatchPath, toPath: crashedPath)
+        orphanArea.cleanup()
+        XCTAssertTrue(files.fileExists(atPath: crashedPath))
+        shelf.sweepStagingOrphans(now: Date())
+        XCTAssertFalse(files.fileExists(atPath: crashedPath))
     }
 }
