@@ -42,6 +42,7 @@ rm -rf "$d"
 
 - Use NUL-capable filters (`fd --print0`, `fzf --read0 --print0`). Canceling `fzf` with no selection emits empty input and exits with code `2`.
 - `poros add --stdin0` cannot detect an upstream producer failure if complete NUL records were written before the producer exited nonzero. When producer exit status matters, write to a private temporary file, check the producer exit code, and then feed the file to `poros add --stdin0`.
+- `poros add --stdin --name NAME` stages command output directly, and stages partial output if the command fails midway. See [When the upstream command fails](cli-reference.md#when-the-upstream-command-fails).
 - Never retry exit `8` automatically in scripts; inspect `poros list` (or the `--to` directory for `put`) first.
 
 ## Static shell completions
@@ -88,7 +89,7 @@ Follow these rules when writing an adapter for another file manager, terminal ap
 
 1. **Invoke the CLI, not the Unix socket:** Always shell out to `poros` as a direct argument vector (`argv`) or feed NUL-delimited UTF-8 paths to `poros add --stdin0`. Never interpolate filenames into a shell string, and never connect directly to `DARWIN_USER_TEMP_DIR/poros/ipc`—the CLI enforces `Poros.app` pairing, stages APFS snapshots, and handles `SCM_RIGHTS` file descriptors for `put`.
 2. **Validate local paths before staging:** Stage regular local files only. If your host application exposes virtual, archived, or remote URIs, reject them before invoking `poros add -- PATH...`, or surface `poros` stderr directly on exit `7`.
-3. **Respect batch and stream limits:** Pass at most `256` operands and `20` unique files per `add` call, and keep `--stdin0` payloads at or below `128 KiB` (`131072` bytes). Sort paths deterministically if your UI displays or selects in a fixed order.
+3. **Respect batch and stream limits:** Pass at most `256` operands and `20` unique files per `add` call, and keep `--stdin0` payloads at or below `128 KiB` (`131072` bytes). `--stdin` content can be up to `128 MiB`. Sort paths deterministically if your UI displays or selects in a fixed order.
 4. **Select by UUID for `put`:** Call `poros list --json` and verify the response is a JSON array of objects with string `id` and `name` fields (up to 20 entries). Escape or quote `name` before rendering it in any picker UI, and pass the selected `id` UUIDs to `poros put ID... --to DIR` so concurrent shelf updates cannot swap files at a 1-based index.
 5. **Surface failures and respect exit `8`:** Check both spawn errors (for example, `poros` missing from the host app's inherited `PATH`) and nonzero exit codes. Display stderr to the user, leave user selections intact on failure, and never auto-retry exit `8`.
 6. **Keep user config non-destructive:** Follow the pattern in [Sources/poros/Yazi.swift](../Sources/poros/Yazi.swift) and [examples/yazi/poros.yazi/main.lua](../examples/yazi/poros.yazi/main.lua): install adapter assets atomically without overwriting customized files, preserve existing keymaps, and provide a read-only doctor check for `PATH` and keymap conflicts.

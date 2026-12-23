@@ -294,6 +294,21 @@ final class PorosTests: XCTestCase {
         XCTAssertEqual(shelf.canOffer([item]), item)
     }
 
+    func testStdinNameArguments() throws {
+        XCTAssertEqual(try Request.parseStdinName(["--stdin", "--name", "-a b.log"]), "-a b.log")
+        XCTAssertEqual(try Request.parseStdinName(["--name", "a.log", "--stdin"]), "a.log")
+        for paths in [["a"], ["--", "--stdin"], ["--stdin0"], []] {
+            XCTAssertNil(try Request.parseStdinName(paths[...]))
+        }
+        for args in [["--stdin"], ["--name", "a"], ["--stdin", "--name"], ["--stdin", "--name", "a", "b"],
+                     ["--stdin", "a", "--name"], ["--stdin", "--name", ""], ["--stdin", "--name", ".."],
+                     ["--stdin", "--name", "a/b"], ["--stdin", "--name", String(repeating: "a", count: 256)]] {
+            XCTAssertThrowsError(try Request.parseStdinName(args[...]), "\(args)") {
+                XCTAssertEqual($0 as? Failure, .usage)
+            }
+        }
+    }
+
     func testStdinBoundaries() throws {
         let names = ["-n", "a b", "a\nb", "文", "'$(false)'"]
         let paths = try Request.stdinPaths(Data((names.joined(separator: "\0") + "\0").utf8))

@@ -50,6 +50,10 @@ run("put", "--all", code=3)
 run("add", "--stdin0", data=b"bad", code=2)
 run("add", "--stdin0", data=b"\xff\0", code=2)
 run("add", "--stdin0", data=b"a" * 131073, code=7)
+for bad in [(), ("--name",), ("--name", ""), ("--name", "a/b"), ("--name", "a", "b")]:
+    run("add", "--stdin", *bad, data=b"output", code=2)
+for output in [b"", bytes(128 * 1024 * 1024 + 1)]:
+    assert b"Standard input" in run("add", "--stdin", "--name", "output", data=output, code=7)
 assert run("list") == []
 assert run("status", "--json")["state"] == "stopped"
 with tempfile.TemporaryDirectory(dir="/private/tmp") as tmp:
@@ -137,6 +141,13 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as tmp:
     run("add", tmp, code=7)
     run("clear")
     assert run("list") == []
+    output = bytes(range(256)) * 4096
+    run("add", "--stdin", "--name", "-output.bin", data=output)
+    [item] = run("list", "--json")
+    assert (item["name"], item["size"], item["method"]) == ("-output.bin", len(output), "copy")
+    assert run("put", "1", "--to", empty) == ["-output.bin"]
+    assert (empty / "-output.bin").read_bytes() == output
+    run("clear")
     twenty = [Path(tmp, f"item-{i}") for i in range(20)]
     for path in twenty:
         path.write_text(path.name)

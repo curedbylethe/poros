@@ -22,8 +22,14 @@ When you run `poros add`, the CLI validates and stages every file before touchin
 2. **Stage batch (`SpoolStager.stageBatch`):**
    - Creates `0o700` directories under `DARWIN_USER_TEMP_DIR/poros/spool/staging/<batchUUID>/<objectUUID>/<filename>` and takes an exclusive `flock` on `<batchUUID>/.lock`.
    - Clones each descriptor with `fclonefileat` using `CLONE_NOFOLLOW | CLONE_NOOWNERCOPY` (`CLONE_ACL` omitted).
-   - On `EXDEV`, `ENOTSUP`, or `EOPNOTSUPP`, falls back to `descriptorCopy`, reading in `256 KiB` `pread` chunks up to `128 MiB` (`maxCopyBytes`) and copying `com.apple.quarantine` (up to `64 KiB`). Concurrent source writes during `descriptorCopy` can yield torn bytes.
+   - On `EXDEV`, `ENOTSUP`, or `EOPNOTSUPP`, falls back to `descriptorCopy`, reading in `256 KiB` chunks up to `128 MiB` (`maxCopyBytes`) and copying `com.apple.quarantine` (up to `64 KiB`). Concurrent source writes during `descriptorCopy` can yield torn bytes.
    - Hardens each staged object: clears BSD flags (`fchflags(fd, 0)`), strips `com.apple.ResourceFork` and non-quarantine user-removable extended attributes (kernel-managed `com.apple.provenance` remains where enforced), sets mode `0o400`, verifies `st_nlink == 1`, and closes all source descriptors before IPC or exit.
+
+### Standard input
+
+`poros add --stdin --name NAME` has no source path to open. The CLI checks the name and the paired app first, because a pipe cannot be read twice. `SpoolStager.stageStream` then sends the input descriptor through the same `descriptorCopy` and hardening steps, using sequential reads, inside a locked `0o700` batch directory. The `128 MiB` cap applies to bytes read, before each write. Oversized and empty input removes the batch.
+
+The batch lock is held until the input ends, so garbage collection leaves a slow stream alone. If the CLI is killed while reading, the lock is released and the next staging sweep or GUI startup removes the partial data. The CLI cannot see the exit status of the upstream command. See [When the upstream command fails](cli-reference.md#when-the-upstream-command-fails).
 
 ## Shelf lifecycle and garbage collection
 

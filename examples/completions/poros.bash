@@ -11,8 +11,10 @@ _poros() {
         case ${COMP_WORDS[1]} in
             list) words='--json --numbered' ;;
             status) words='--json' ;;
-            add) words='-- --stdin0' ;;
+            add) words='-- --stdin0 --stdin' ;;
         esac
+    elif (( COMP_CWORD == 3 )) && [[ ${COMP_WORDS[1]} == add && ${COMP_WORDS[2]} == --stdin ]]; then
+        words='--name'
     fi
     COMPREPLY=( $(compgen -W "$words" -- "${COMP_WORDS[COMP_CWORD]}") )
 }

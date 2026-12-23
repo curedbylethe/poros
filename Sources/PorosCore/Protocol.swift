@@ -81,6 +81,20 @@ package struct Request: Codable {
         }
     }
 
+    /// Returns the entry name for `--stdin --name NAME`, or nil for the other `add` forms.
+    package static func parseStdinName(_ arguments: ArraySlice<String>) throws -> String? {
+        guard arguments.first == "--stdin" || arguments.first == "--name" else { return nil }
+        let args = Array(arguments)
+        guard args.count == 3 else { throw Failure.usage }
+        let name: String
+        switch (args[0], args[1], args[2]) {
+        case ("--stdin", "--name", let value), ("--name", let value, "--stdin"): name = value
+        default: throw Failure.usage
+        }
+        guard SpoolLayout.isValidFilename(name) else { throw Failure.usage }
+        return name
+    }
+
     package static func parseAddOperands(_ arguments: ArraySlice<String>) throws -> [String] {
         var operands = arguments
         if operands.first == "--" {
