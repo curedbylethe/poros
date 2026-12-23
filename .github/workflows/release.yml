@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   build:
-    uses: curedbylethe/release-infra/.github/workflows/reusable-build-swift.yml@4cfa75c00fac9b700fabbb2a6354094e939a18bf
+    uses: curedbylethe/release-infra/.github/workflows/reusable-build-swift.yml@3706a3f4c7e9c432612aa397995cc427269566e7
     with:
       ref: ${{ github.ref_name }}
       runner: macos-15-intel
@@ -30,26 +30,26 @@ jobs:
 
   publish:
     needs: build
-    uses: curedbylethe/release-infra/.github/workflows/reusable-publish-goreleaser.yml@4cfa75c00fac9b700fabbb2a6354094e939a18bf
+    uses: curedbylethe/release-infra/.github/workflows/reusable-publish-goreleaser.yml@3706a3f4c7e9c432612aa397995cc427269566e7
     permissions:
       contents: write
       id-token: write
       attestations: write
     with:
       tag: ${{ github.ref_name }}
-      release_infra_ref: 4cfa75c00fac9b700fabbb2a6354094e939a18bf
+      release_infra_ref: 3706a3f4c7e9c432612aa397995cc427269566e7
       goreleaser_config: .goreleaser.yaml
       artifact_pattern: release-assets-swift
 
   homebrew:
     needs: publish
-    uses: curedbylethe/release-infra/.github/workflows/reusable-distribute-homebrew.yml@4cfa75c00fac9b700fabbb2a6354094e939a18bf
+    uses: curedbylethe/release-infra/.github/workflows/reusable-distribute-homebrew.yml@3706a3f4c7e9c432612aa397995cc427269566e7
     with:
       tag: ${{ needs.publish.outputs.tag }}
       tap_repository: curedbylethe/homebrew-tap
       kind: git-formula
       package_name: poros
       file_path: Formula/poros.rb
-      release_infra_ref: 4cfa75c00fac9b700fabbb2a6354094e939a18bf
+      release_infra_ref: 3706a3f4c7e9c432612aa397995cc427269566e7
     secrets:
       HOMEBREW_TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
