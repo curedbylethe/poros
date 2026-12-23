@@ -68,7 +68,7 @@ curl -fsSL "$url" | poros add --stdin --name response.json
 - Input is capped at `128 MiB`. Poros counts bytes as it reads and stops at the cap. Larger input fails with exit `7`, and Poros deletes the partial data.
 - Empty input fails with exit `7`.
 - Poros writes the data only to its private spool directory, never to the working directory.
-- Poros reads the input once. If staging fails after that, run the command again. Use `tee FILE` before `poros add` to keep output that you cannot produce again.
+- Poros reads the input once. If staging fails after that, run the command again. To keep output that you cannot produce again, save it to a file first, then stage that file.
 
 #### When the upstream command fails
 

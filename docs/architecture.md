@@ -27,7 +27,7 @@ When you run `poros add`, the CLI validates and stages every file before touchin
 
 ### Standard input
 
-`poros add --stdin --name NAME` has no source path to open. The CLI checks the name and the paired app first, because a pipe cannot be read twice. `SpoolStager.stageStream` then sends the input descriptor through the same `descriptorCopy` and hardening steps, inside a locked `0o700` batch directory. The `128 MiB` cap applies to bytes read, before each write. Oversized and empty input removes the batch.
+`poros add --stdin --name NAME` has no source path to open. The CLI checks the name and the paired app first, because a pipe cannot be read twice. `SpoolStager.stageStream` then sends the input descriptor through the same `descriptorCopy` and hardening steps, using sequential reads, inside a locked `0o700` batch directory. The `128 MiB` cap applies to bytes read, before each write. Oversized and empty input removes the batch.
 
 The batch lock is held until the input ends, so garbage collection leaves a slow stream alone. If the CLI is killed while reading, the lock is released and the next staging sweep or GUI startup removes the partial data. The CLI cannot see the exit status of the upstream command. See [When the upstream command fails](cli-reference.md#when-the-upstream-command-fails).
 
