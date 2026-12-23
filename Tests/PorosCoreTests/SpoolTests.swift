@@ -136,6 +136,17 @@ final class SpoolTests: XCTestCase {
         XCTAssertTrue(leftoverStaging.isEmpty)
     }
 
+    func testCopyIgnoresSourceOffset() throws {
+        // Reopening /dev/fd/N shares the caller's file offset.
+        let src = root + "/offset.txt"
+        try Data("hello world\n".utf8).write(to: URL(fileURLWithPath: src))
+        let sources = try SpoolStager.openAndValidateSources([src], cwd: root)
+        XCTAssertEqual(lseek(sources[0].fd, 6, SEEK_SET), 6)
+        let batch = try SpoolStager.stageBatch(sources: sources, layout: layout, forceCopy: true)
+        defer { batch.cleanup() }
+        XCTAssertEqual(batch.refs[0].size, 12)
+    }
+
     func testStreamStagingBoundsAndHardening() throws {
         let limit = 300 * 1024
         let policy = SpoolPolicy(maxCopyBytes: UInt64(limit))
@@ -164,6 +175,8 @@ final class SpoolTests: XCTestCase {
         var info = stat()
         XCTAssertEqual(lstat(path, &info), 0)
         XCTAssertEqual(info.st_mode & 0o777, 0o400)
+        XCTAssertEqual(lstat((path as NSString).deletingLastPathComponent, &info), 0)
+        XCTAssertEqual(info.st_mode & 0o777, 0o700)
         batch.cleanup()
 
         for rejected in [Data(), payload + [0]] {

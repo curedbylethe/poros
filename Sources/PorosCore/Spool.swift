@@ -301,6 +301,7 @@ package enum SpoolStager {
         package let size: UInt64
         package let operandIndex: Int
         fileprivate let key: FileKey
+        fileprivate var isStream = false
     }
 
     package final class PreparedBatch {
@@ -554,10 +555,11 @@ package enum SpoolStager {
             defer { close(objDirFD) }
 
             let method: StageMethod
-            if forceCopy {
+            if forceCopy || src.isStream {
                 method = .copy
                 try descriptorCopy(
                     srcFD: src.fd,
+                    isStream: src.isStream,
                     dstDirFD: objDirFD,
                     filename: src.filename,
                     expectedSize: src.size,
@@ -626,9 +628,9 @@ package enum SpoolStager {
     ) throws -> PreparedBatch {
         // The size is unknown until EOF, so descriptorCopy enforces the cap while reading.
         let source = OpenedSource(
-            fd: input, filename: filename, size: 0, operandIndex: 0, key: FileKey(dev: 0, ino: 0)
+            fd: input, filename: filename, size: 0, operandIndex: 0, key: FileKey(dev: 0, ino: 0), isStream: true
         )
-        let batch = try stageBatch(sources: [source], layout: layout, policy: policy, forceCopy: true)
+        let batch = try stageBatch(sources: [source], layout: layout, policy: policy)
         guard batch.refs[0].size > 0 else {
             batch.cleanup()
             throw PathFailure(failure: .rejected, index: 0)
@@ -638,6 +640,7 @@ package enum SpoolStager {
 
     private static func descriptorCopy(
         srcFD: Int32,
+        isStream: Bool = false,
         dstDirFD: Int32,
         filename: String,
         expectedSize: UInt64,
@@ -669,17 +672,22 @@ package enum SpoolStager {
 
         let chunkSize = 256 * 1024
         var buffer = [UInt8](repeating: 0, count: chunkSize)
+        var offset: off_t = 0
         var totalWritten: UInt64 = 0
 
         while true {
             let n = buffer.withUnsafeMutableBytes { ptr -> Int in
-                read(srcFD, ptr.baseAddress!, chunkSize)
+                // Pipes cannot use pread. Files must, because /dev/fd/N shares the caller's offset.
+                isStream
+                    ? read(srcFD, ptr.baseAddress!, chunkSize)
+                    : pread(srcFD, ptr.baseAddress!, chunkSize, offset)
             }
             if n < 0 {
                 if errno == EINTR { continue }
                 throw PathFailure(failure: .denied, index: operandIndex)
             }
             if n == 0 { break }
+            offset += off_t(n)
             let (nextWritten, overflow) = totalWritten.addingReportingOverflow(UInt64(n))
             guard !overflow, nextWritten <= maxCopyBytes else {
                 throw PathFailure(failure: .rejected, index: operandIndex)

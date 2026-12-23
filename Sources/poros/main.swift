@@ -243,6 +243,7 @@ do {
     if stdinName != nil && failure == .rejected {
         message = "Standard input is empty, exceeds 128 MiB, or does not fit in the spool."
     }
+    if stdinName != nil && failure == .denied { message = "Cannot read standard input." }
     if operation == "remove" && failure == .missing { message = "Unknown shelf ID." }
     if let pathError {
         if pathError.timedOut { message += " (timed out waiting for folder permission)" }
