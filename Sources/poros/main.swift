@@ -3,6 +3,8 @@ import PorosCore
 
 let usage = """
 poros add [--] PATH... | poros add --stdin0
+COMMAND | poros add --stdin --name NAME
+    Stage the output of COMMAND as one file called NAME (128 MiB maximum).
 poros show | hide | clear | remove ID | quit
 poros list [--json | --numbered]
 poros put (SELECTION | --all) [--to DIR] [--as-dir NAME]
@@ -124,6 +126,7 @@ func putArguments(_ arguments: ArraySlice<String>, cwd: String) throws -> (PutSe
 
 var operation = "arguments"
 var rawPaths: [String] = []
+var stdinName: String?
 let cwd = FileManager.default.currentDirectoryPath
 
 do {
@@ -149,12 +152,13 @@ do {
     default:
         if args.first == "integration" { throw Failure.usage }
         if args.first == "add" {
+            stdinName = try Request.parseStdinName(args.dropFirst())
             if args == ["add", "--stdin0"] {
                 rawPaths = try readPaths()
-            } else {
+            } else if stdinName == nil {
                 rawPaths = try Request.parseAddOperands(args.dropFirst())
             }
-            let sources = try SpoolStager.openAndValidateSources(rawPaths, cwd: cwd, policy: .defaultPolicy)
+            let sources = stdinName != nil ? [] : try SpoolStager.openAndValidateSources(rawPaths, cwd: cwd, policy: .defaultPolicy)
             let app: URL
             let endpoint: Endpoint
             do {
@@ -164,7 +168,12 @@ do {
                 for src in sources { close(src.fd) }
                 throw error
             }
-            let batch = try SpoolStager.stageBatch(sources: sources, layout: endpoint.layout, policy: .defaultPolicy)
+            let batch: SpoolStager.PreparedBatch
+            if let stdinName {
+                batch = try SpoolStager.stageStream(STDIN_FILENO, filename: stdinName, layout: endpoint.layout)
+            } else {
+                batch = try SpoolStager.stageBatch(sources: sources, layout: endpoint.layout, policy: .defaultPolicy)
+            }
             let request = try Request(op: .add, batchId: batch.batchId, objects: batch.refs)
             do {
                 _ = try endpoint.send(request, verify: { try verify($0, app: app) }, launch: { try launch(app) })
@@ -230,6 +239,9 @@ do {
         if !putError.completed.isEmpty {
             message += " Completed files: " + ((try? json(putError.completed)) ?? putError.completed.debugDescription)
         }
+    }
+    if stdinName != nil && failure == .rejected {
+        message = "Standard input is empty, exceeds 128 MiB, or does not fit in the spool."
     }
     if operation == "remove" && failure == .missing { message = "Unknown shelf ID." }
     if let pathError {

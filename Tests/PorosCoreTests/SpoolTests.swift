@@ -136,6 +136,44 @@ final class SpoolTests: XCTestCase {
         XCTAssertTrue(leftoverStaging.isEmpty)
     }
 
+    func testStreamStagingBoundsAndHardening() throws {
+        let limit = 300 * 1024
+        let policy = SpoolPolicy(maxCopyBytes: UInt64(limit))
+        func stage(_ data: Data) throws -> SpoolStager.PreparedBatch {
+            let pipe = Pipe()
+            // A rejected stream closes the read end while the writer is still active.
+            _ = fcntl(pipe.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+            DispatchQueue.global().async {
+                try? pipe.fileHandleForWriting.write(contentsOf: data)
+                try? pipe.fileHandleForWriting.close()
+            }
+            let input = dup(pipe.fileHandleForReading.fileDescriptor)
+            try pipe.fileHandleForReading.close()
+            return try SpoolStager.stageStream(input, filename: "out.bin", layout: layout, policy: policy)
+        }
+
+        let payload = Data((0..<limit).map { UInt8(truncatingIfNeeded: $0 &* 31) })
+        let batch = try stage(payload)
+        let ref = try XCTUnwrap(batch.refs.first)
+        XCTAssertEqual(batch.refs.count, 1)
+        XCTAssertEqual(ref.filename, "out.bin")
+        XCTAssertEqual(ref.size, UInt64(limit))
+        XCTAssertEqual(ref.method, .copy)
+        let path = "\(layout.stagingDir)/\(batch.batchId.uuidString)/\(ref.objectId.uuidString)/out.bin"
+        XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: path)), payload)
+        var info = stat()
+        XCTAssertEqual(lstat(path, &info), 0)
+        XCTAssertEqual(info.st_mode & 0o777, 0o400)
+        batch.cleanup()
+
+        for rejected in [Data(), payload + [0]] {
+            XCTAssertThrowsError(try stage(rejected)) {
+                XCTAssertEqual(($0 as? PathFailure)?.failure, .rejected)
+            }
+            XCTAssertEqual(try files.contentsOfDirectory(atPath: layout.stagingDir), [])
+        }
+    }
+
     func testSourceIndependence() throws {
         let src = root + "/indep.txt"
         let hard = root + "/indep-hard.txt"

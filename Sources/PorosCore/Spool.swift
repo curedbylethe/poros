@@ -617,6 +617,25 @@ package enum SpoolStager {
         )
     }
 
+    /// Stages everything readable from `input` as one entry, then closes `input`.
+    package static func stageStream(
+        _ input: Int32,
+        filename: String,
+        layout: SpoolLayout,
+        policy: SpoolPolicy = .defaultPolicy
+    ) throws -> PreparedBatch {
+        // The size is unknown until EOF, so descriptorCopy enforces the cap while reading.
+        let source = OpenedSource(
+            fd: input, filename: filename, size: 0, operandIndex: 0, key: FileKey(dev: 0, ino: 0)
+        )
+        let batch = try stageBatch(sources: [source], layout: layout, policy: policy, forceCopy: true)
+        guard batch.refs[0].size > 0 else {
+            batch.cleanup()
+            throw PathFailure(failure: .rejected, index: 0)
+        }
+        return batch
+    }
+
     private static func descriptorCopy(
         srcFD: Int32,
         dstDirFD: Int32,
@@ -650,19 +669,17 @@ package enum SpoolStager {
 
         let chunkSize = 256 * 1024
         var buffer = [UInt8](repeating: 0, count: chunkSize)
-        var offset: off_t = 0
         var totalWritten: UInt64 = 0
 
         while true {
             let n = buffer.withUnsafeMutableBytes { ptr -> Int in
-                pread(srcFD, ptr.baseAddress!, chunkSize, offset)
+                read(srcFD, ptr.baseAddress!, chunkSize)
             }
             if n < 0 {
                 if errno == EINTR { continue }
                 throw PathFailure(failure: .denied, index: operandIndex)
             }
             if n == 0 { break }
-            offset += off_t(n)
             let (nextWritten, overflow) = totalWritten.addingReportingOverflow(UInt64(n))
             guard !overflow, nextWritten <= maxCopyBytes else {
                 throw PathFailure(failure: .rejected, index: operandIndex)
