@@ -427,6 +427,7 @@ package enum SpoolStager {
         try layout.ensureSpoolDirs()
         let (stagingFD, stagingDev) = try openVerifiedDir(path: layout.stagingDir)
         defer { close(stagingFD) }
+        guard flock(stagingFD, LOCK_SH) == 0 else { throw Failure.unavailable }
 
         let batchId = UUID()
         let batchName = batchId.uuidString
@@ -452,6 +453,7 @@ package enum SpoolStager {
         guard lockFD >= 0, flock(lockFD, LOCK_EX | LOCK_NB) == 0 else {
             throw Failure.unavailable
         }
+        guard flock(stagingFD, LOCK_UN) == 0 else { throw Failure.unavailable }
 
         guard mkdirat(batchFD, "incoming", 0o700) == 0 else {
             throw Failure.unavailable
@@ -722,6 +724,7 @@ package enum SpoolStager {
         try layout.ensureSpoolDirs()
         let (stagingFD, stagingDev) = try openVerifiedDir(path: layout.stagingDir)
         defer { close(stagingFD) }
+        guard flock(stagingFD, LOCK_SH) == 0 else { throw Failure.unavailable }
 
         let batchId = UUID()
         let batchName = batchId.uuidString
@@ -747,6 +750,7 @@ package enum SpoolStager {
         guard lockFD >= 0, flock(lockFD, LOCK_EX | LOCK_NB) == 0 else {
             throw Failure.unavailable
         }
+        guard flock(stagingFD, LOCK_UN) == 0 else { throw Failure.unavailable }
 
         var refs: [StagedRef] = []
         var operandIndices: [Int] = []

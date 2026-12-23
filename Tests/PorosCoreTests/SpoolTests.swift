@@ -359,6 +359,31 @@ final class SpoolTests: XCTestCase {
         XCTAssertFalse(files.fileExists(atPath: liveObjPath))
     }
 
+    func testSweepDoesNotRemoveBatchWhileItsLockIsBeingCreated() throws {
+        try layout.ensureSpoolDirs()
+        let stagingFD = open(layout.stagingDir, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        XCTAssertGreaterThanOrEqual(stagingFD, 0)
+        defer { close(stagingFD) }
+        XCTAssertEqual(flock(stagingFD, LOCK_SH), 0)
+
+        let batch = layout.stagingDir + "/" + UUID().uuidString
+        try files.createDirectory(atPath: batch, withIntermediateDirectories: false)
+        let lockFD = open(batch + "/.lock", O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)
+        XCTAssertGreaterThanOrEqual(lockFD, 0)
+        defer { close(lockFD) }
+
+        let shelf = Shelf(layout: layout)
+        shelf.sweepStagingOrphans()
+        XCTAssertTrue(files.fileExists(atPath: batch + "/.lock"))
+        XCTAssertEqual(flock(lockFD, LOCK_EX | LOCK_NB), 0)
+        XCTAssertEqual(flock(stagingFD, LOCK_UN), 0)
+        shelf.sweepStagingOrphans()
+        XCTAssertTrue(files.fileExists(atPath: batch + "/.lock"))
+        XCTAssertEqual(flock(lockFD, LOCK_UN), 0)
+        shelf.sweepStagingOrphans()
+        XCTAssertFalse(files.fileExists(atPath: batch))
+    }
+
     func testLogicalByteQuota() throws {
         let policy = SpoolPolicy(maxTotalBytes: 1024, retentionGrace: 1.0)
         let shelf = Shelf(layout: layout, policy: policy)
