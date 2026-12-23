@@ -4,8 +4,9 @@ if (( CURRENT == 2 )); then
 else
     case $words[2] in
         add)
-            if (( CURRENT == 3 )); then compadd -- -- --stdin0; fi
-            [[ $words[3] == --stdin0 ]] || _files ;;
+            if (( CURRENT == 3 )); then compadd -- -- --stdin0 --stdin
+            elif (( CURRENT == 4 )) && [[ $words[3] == --stdin ]]; then compadd -- --name; fi
+            [[ $words[3] == --stdin(|0) ]] || _files ;;
         list) (( CURRENT == 3 )) && compadd -- --json --numbered ;;
         put)
             case ${words[CURRENT-1]} in

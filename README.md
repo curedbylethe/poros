@@ -77,6 +77,7 @@ Editing, renaming, or deleting the original file after `poros add` or drag-in st
 
 ### Contributors
 
+- [Prepare a release](docs/contributing.md#prepare-a-release) — preview a version, review release notes, and publish through GitHub Actions.
 - [Architecture and security model](docs/architecture.md) — CLI-owned snapshot staging, shelf lifecycle, Protocol v4 IPC, `SCM_RIGHTS` descriptor release, and residual trust boundaries.
 - [Contributing and verification](docs/contributing.md) — repository layout, design invariants, build and signing steps, and automated and manual verification suites.
 - [Verification record](verification/README.md), [Architecture decision record](verification/decision-record.md), and [GUI redesign notes](verification/GUI-REDESIGN.md).

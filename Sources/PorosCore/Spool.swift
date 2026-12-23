@@ -314,6 +314,7 @@ package enum SpoolStager {
         package let size: UInt64
         package let operandIndex: Int
         fileprivate let key: FileKey
+        fileprivate var isStream = false
     }
 
     package final class PromiseStagingArea {
@@ -766,10 +767,11 @@ package enum SpoolStager {
             defer { close(objDirFD) }
 
             let method: StageMethod
-            if forceCopy {
+            if forceCopy || src.isStream {
                 method = .copy
                 try descriptorCopy(
                     srcFD: src.fd,
+                    isStream: src.isStream,
                     dstDirFD: objDirFD,
                     filename: src.filename,
                     expectedSize: src.size,
@@ -829,8 +831,28 @@ package enum SpoolStager {
         )
     }
 
+    /// Stages everything readable from `input` as one entry, then closes `input`.
+    package static func stageStream(
+        _ input: Int32,
+        filename: String,
+        layout: SpoolLayout,
+        policy: SpoolPolicy = .defaultPolicy
+    ) throws -> PreparedBatch {
+        // The size is unknown until EOF, so descriptorCopy enforces the cap while reading.
+        let source = OpenedSource(
+            fd: input, filename: filename, size: 0, operandIndex: 0, key: FileKey(dev: 0, ino: 0), isStream: true
+        )
+        let batch = try stageBatch(sources: [source], layout: layout, policy: policy)
+        guard batch.refs[0].size > 0 else {
+            batch.cleanup()
+            throw PathFailure(failure: .rejected, index: 0)
+        }
+        return batch
+    }
+
     private static func descriptorCopy(
         srcFD: Int32,
+        isStream: Bool = false,
         dstDirFD: Int32,
         filename: String,
         expectedSize: UInt64,
@@ -867,7 +889,10 @@ package enum SpoolStager {
 
         while true {
             let n = buffer.withUnsafeMutableBytes { ptr -> Int in
-                pread(srcFD, ptr.baseAddress!, chunkSize, offset)
+                // Pipes cannot use pread. Files must, because /dev/fd/N shares the caller's offset.
+                isStream
+                    ? read(srcFD, ptr.baseAddress!, chunkSize)
+                    : pread(srcFD, ptr.baseAddress!, chunkSize, offset)
             }
             if n < 0 {
                 if errno == EINTR { continue }
