@@ -167,12 +167,12 @@ Poros runs as a menu bar accessory app without a Dock icon. Its panels float acr
   - Promised files write into a locked `0o700` spool staging directory with a `30 s` fulfillment timeout (`promiseTimeout`), are verified without following symlinks (`O_NOFOLLOW`), and clean up automatically on success, failure, cancellation, or timeout.
   - Self-drags originating from Poros and non-file payloads (such as web URLs or plain text) are rejected during drag hover. Invalid drops fail atomically without mutating the shelf and show a warning alert; explicit user cancellations stay silent.
   - Dropping files from protected folders such as **Desktop**, **Documents**, or **Downloads** onto Poros may prompt macOS's per-folder Files & Folders consent for `Poros.app`.
-- **Menu bar icon:** Opens a menu with **Show mini window** (opens an empty `00` / `DROP FILES` drop target when the shelf is empty), **Open manifest**, and **Quit Poros** (`Cmd+Q`).
+- **Menu bar icon:** Opens a menu with **Show mini window** (opens an empty `00` / `DROP FILES` drop target when the shelf is empty), **Open manifest**, and **Quit Poros** (`Cmd+Q`). When the mini window is visible, **Hide mini window** takes the place of **Show mini window**. Hiding keeps the staged files.
 - **Mini panel (`235 × 49 pt`, bottom-left):**
   - Drop local or promised files anywhere on the mini panel to stage them.
   - Drag the mini panel body (when populated) to transfer **all** staged entries at once.
   - Click the body or the expand arrow on the right to open **Transfer manifest**.
-  - **Option-drag** the mini panel body to move it.
+  - Drag the grip beside the expand arrow to move the mini window. You can also **Option-drag** the body. Poros remembers the position until you quit.
   - Press `Cmd+W` while the mini panel has key focus to hide it, or, when **Transfer manifest** is open, to collapse the manifest.
   - Clearing or removing the last item from a previously populated shelf auto-hides the mini panel; an empty mini panel opened explicitly from the menu bar stays open until hidden or closed.
 - **Transfer manifest (`320 pt` wide, up to 5 visible rows before scrolling):**

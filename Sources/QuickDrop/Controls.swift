@@ -328,8 +328,6 @@ final class MiniDragView: NSView, NSDraggingSource {
     private var activeDragIDs: [UUID] = []
     private var mouseDownEvent: NSEvent?
     private var isDragging = false
-    private var windowDragStartMouse: NSPoint?
-    private var windowDragStartOrigin: NSPoint?
 
     override var isFlipped: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -358,10 +356,7 @@ final class MiniDragView: NSView, NSDraggingSource {
 
     override func mouseDown(with event: NSEvent) {
         if event.modifierFlags.contains(.option) {
-            if let window {
-                windowDragStartMouse = NSEvent.mouseLocation
-                windowDragStartOrigin = window.frame.origin
-            }
+            (window as? MiniPanel)?.beginMove(with: event)
             return
         }
         guard !isInactive else { return }
@@ -371,8 +366,8 @@ final class MiniDragView: NSView, NSDraggingSource {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        if let startMouse = windowDragStartMouse, let startOrigin = windowDragStartOrigin {
-            moveWindowInDrag(self, startMouse: startMouse, startOrigin: startOrigin)
+        if let panel = window as? MiniPanel, panel.isMoving {
+            panel.move(with: event)
             return
         }
         guard !isInactive,
@@ -399,9 +394,8 @@ final class MiniDragView: NSView, NSDraggingSource {
     }
 
     override func mouseUp(with event: NSEvent) {
-        if windowDragStartMouse != nil {
-            windowDragStartMouse = nil
-            windowDragStartOrigin = nil
+        if let panel = window as? MiniPanel, panel.isMoving {
+            panel.endMove()
             return
         }
         if !isDragging && !isInactive,

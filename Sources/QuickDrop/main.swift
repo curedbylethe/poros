@@ -54,6 +54,30 @@ final class FloatingPanel: NSPanel {
 
 final class MiniPanel: NSPanel {
     var onClose: (() -> Void)?
+    private(set) var movedOrigin: NSPoint?
+    private var dragStart: (mouse: NSPoint, origin: NSPoint)?
+
+    var isMoving: Bool { dragStart != nil }
+
+    func beginMove(with event: NSEvent) {
+        dragStart = (convertPoint(toScreen: event.locationInWindow), frame.origin)
+    }
+
+    func move(with event: NSEvent) {
+        guard let dragStart else { return }
+        let mouse = convertPoint(toScreen: event.locationInWindow)
+        let origin = NSPoint(
+            x: dragStart.origin.x + mouse.x - dragStart.mouse.x,
+            y: dragStart.origin.y + mouse.y - dragStart.mouse.y
+        )
+        guard origin != frame.origin else { return }
+        setFrameOrigin(origin)
+        movedOrigin = frame.origin
+    }
+
+    func endMove() {
+        dragStart = nil
+    }
 
     init(contentView: NSView) {
         super.init(
@@ -97,7 +121,7 @@ final class MiniPanel: NSPanel {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     enum DisplayState {
         case hidden
         case mini
@@ -175,9 +199,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.button?.toolTip = "Poros"
         statusItem.button?.setAccessibilityLabel("Poros")
         let menu = NSMenu()
-        menu.addItem(NSMenuItem(
-            title: "Show mini window", action: #selector(openMiniPanel), keyEquivalent: ""
-        ))
+        let miniMenuItem = NSMenuItem(
+            title: "Show mini window", action: #selector(toggleMiniPanel), keyEquivalent: ""
+        )
+        miniMenuItem.target = self
+        menu.addItem(miniMenuItem)
         menu.addItem(NSMenuItem(
             title: "Open manifest", action: #selector(openFullPanel), keyEquivalent: ""
         ))
@@ -279,8 +305,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         miniPanel.ignoresMouseEvents = false
         miniAnimationID += 1
         let animationID = miniAnimationID
-        let finalOrigin = bottomLeftOrigin(for: miniPanel.frame.size)
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        let finalOrigin = miniOrigin()
+        if miniPanel.movedOrigin != nil || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             miniPanel.alphaValue = 1
             miniPanel.setFrameOrigin(finalOrigin)
             miniPanel.orderFrontRegardless()
@@ -302,7 +328,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             miniPanel.animator().alphaValue = 1
         } completionHandler: { [weak self] in
             guard let self, self.miniAnimationID == animationID else { return }
-            self.miniPanel.setFrameOrigin(finalOrigin)
             self.miniPanel.alphaValue = 1
             self.miniPanel.ignoresMouseEvents = false
         }
@@ -354,7 +379,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         configureMiniView(isInactive: true)
         miniAnimationID += 1
         let animationID = miniAnimationID
-        miniPanel.setFrameOrigin(bottomLeftOrigin(for: miniPanel.frame.size))
+        if !miniPanel.isVisible {
+            miniPanel.setFrameOrigin(miniOrigin())
+        }
         miniPanel.ignoresMouseEvents = false
         miniPanel.orderFrontRegardless()
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
@@ -383,7 +410,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         miniAnimationID += 1
         let animationID = miniAnimationID
         if !miniPanel.isVisible {
-            miniPanel.setFrameOrigin(bottomLeftOrigin(for: miniPanel.frame.size))
+            miniPanel.setFrameOrigin(miniOrigin())
         }
         miniPanel.orderFrontRegardless()
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
@@ -402,6 +429,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func orderOutMini(resetInteraction: Bool) {
         miniAnimationID += 1
+        miniPanel.endMove()
         miniPanel.orderOut(nil)
         miniPanel.alphaValue = 1
         if resetInteraction {
@@ -451,7 +479,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    func bottomLeftOrigin(for size: NSSize) -> NSPoint {
+    private func miniOrigin() -> NSPoint {
+        if let origin = miniPanel.movedOrigin {
+            let frame = NSRect(origin: origin, size: miniPanel.frame.size)
+            if NSScreen.screens.contains(where: { $0.visibleFrame.contains(frame) }) {
+                return origin
+            }
+        }
         guard let screen = NSScreen.main ?? NSScreen.screens.first else {
             return .zero
         }
@@ -481,8 +515,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         showFull()
     }
 
-    @objc func openMiniPanel() {
-        if displayState == .full {
+    private var isMiniShown: Bool {
+        displayState != .hidden && miniPanel.isVisible
+    }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(toggleMiniPanel) {
+            item.title = isMiniShown ? "Hide mini window" : "Show mini window"
+        }
+        return true
+    }
+
+    @objc func toggleMiniPanel() {
+        if isMiniShown {
+            if displayState == .mini {
+                displayState = .hidden
+            }
+            orderOutMini(resetInteraction: true)
+        } else if displayState == .full {
             restoreMiniFromFull(allowEmpty: true)
         } else {
             showMini(allowEmpty: true)
