@@ -15,8 +15,6 @@ final class MiniExpandButton: HoverControl {
 
     override func draw(_ dirtyRect: NSRect) {
         let theme = PorosTheme(view: self)
-        theme.strong.setFill()
-        NSRect(x: 0, y: 0, width: 1, height: bounds.height).fill()
         let iconRect = NSRect(
             x: bounds.midX - 9,
             y: bounds.midY - 9,
@@ -28,8 +26,54 @@ final class MiniExpandButton: HoverControl {
     }
 }
 
+final class MiniMoveHandle: NSView {
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        toolTip = "Move mini window"
+        setAccessibilityRole(.handle)
+        setAccessibilityLabel("Move mini window")
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .openHand)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        (window as? MiniPanel)?.beginMove(with: event)
+        NSCursor.closedHand.set()
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        (window as? MiniPanel)?.move(with: event)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        (window as? MiniPanel)?.endMove()
+        if bounds.contains(convert(event.locationInWindow, from: nil)) {
+            NSCursor.openHand.set()
+        } else {
+            window?.resetCursorRects()
+        }
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let theme = PorosTheme(view: self)
+        theme.drag.setFill()
+        bounds.fill()
+        let icon = NSRect(x: bounds.midX - 10, y: bounds.midY - 10, width: 20, height: 20)
+        drawPorosIcon(.grip, in: icon, color: theme.dragText)
+    }
+}
+
 final class MiniRootView: NSView {
     private let dragView = MiniDragView()
+    private let moveHandle = MiniMoveHandle()
     private let expandButton = MiniExpandButton()
     let dropIntake = DropIntake()
     private(set) var items: [ClipItem] = []
@@ -48,8 +92,10 @@ final class MiniRootView: NSView {
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         addSubview(dragView)
+        addSubview(moveHandle)
         addSubview(expandButton)
-        dragView.frame = NSRect(x: 2, y: 2, width: 193, height: 45)
+        dragView.frame = NSRect(x: 2, y: 2, width: 163, height: 45)
+        moveHandle.frame = NSRect(x: 165, y: 2, width: 30, height: 45)
         expandButton.frame = NSRect(x: 195, y: 2, width: 38, height: 45)
         registerForDraggedTypes(DropIntake.draggedTypes)
         dropIntake.onStagingStateChange = { [weak self] active in

@@ -438,6 +438,62 @@ final class DropIntakeTests: XCTestCase {
         }
     }
 
+    func testMiniWindowGripMovesPanelSeparatelyFromFileDrag() throws {
+        let mini = MiniRootView(frame: NSRect(x: 0, y: 0, width: 235, height: 49))
+        let panel = MiniPanel(contentView: mini)
+        let gripPoint = NSPoint(x: 180, y: 24)
+        let grip = try XCTUnwrap(mini.hitTest(gripPoint) as? MiniMoveHandle)
+        XCTAssertTrue(mini.hitTest(NSPoint(x: 60, y: 24)) is MiniDragView)
+        XCTAssertTrue(mini.hitTest(NSPoint(x: 214, y: 24)) is MiniExpandButton)
+
+        func event(_ type: NSEvent.EventType, at location: NSPoint) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.mouseEvent(
+                with: type, location: location, modifierFlags: [], timestamp: 0,
+                windowNumber: panel.windowNumber, context: nil, eventNumber: 0,
+                clickCount: 1, pressure: 1
+            ))
+        }
+
+        let origin = panel.frame.origin
+        grip.mouseDown(with: try event(.leftMouseDown, at: gripPoint))
+        grip.mouseDragged(with: try event(.leftMouseDragged, at: NSPoint(x: 207, y: 36)))
+        grip.mouseUp(with: try event(.leftMouseUp, at: gripPoint))
+        XCTAssertEqual(panel.frame.origin, NSPoint(x: origin.x + 27, y: origin.y + 12))
+        XCTAssertEqual(panel.movedOrigin, panel.frame.origin)
+        XCTAssertFalse(panel.isMoving)
+    }
+
+    func testMiniWindowMenuHidesOnlyMiniPanel() {
+        let delegate = AppDelegate()
+        delegate.miniPanel = MiniPanel(contentView: NSView())
+        delegate.fullPanel = FloatingPanel(contentView: NSView())
+        let item = NSMenuItem(title: "", action: #selector(AppDelegate.toggleMiniPanel), keyEquivalent: "")
+        defer {
+            delegate.miniPanel.orderOut(nil)
+            delegate.fullPanel.orderOut(nil)
+        }
+
+        XCTAssertTrue(delegate.validateMenuItem(item))
+        XCTAssertEqual(item.title, "Show mini window")
+        delegate.miniPanel.orderFrontRegardless()
+        delegate.displayState = .mini
+        XCTAssertTrue(delegate.validateMenuItem(item))
+        XCTAssertEqual(item.title, "Hide mini window")
+        delegate.toggleMiniPanel()
+        XCTAssertFalse(delegate.miniPanel.isVisible)
+        XCTAssertEqual(delegate.displayState, .hidden)
+
+        delegate.fullPanel.orderFrontRegardless()
+        delegate.miniPanel.orderFrontRegardless()
+        delegate.displayState = .full
+        delegate.toggleMiniPanel()
+        XCTAssertFalse(delegate.miniPanel.isVisible)
+        XCTAssertTrue(delegate.fullPanel.isVisible)
+        XCTAssertEqual(delegate.displayState, .full)
+        XCTAssertTrue(delegate.validateMenuItem(item))
+        XCTAssertEqual(item.title, "Show mini window")
+    }
+
     func testEmptyMiniWindowStagesDroppedFile() throws {
         let layout = try SpoolLayout(directory: root + "/run")
         let shelf = Shelf(layout: layout)
