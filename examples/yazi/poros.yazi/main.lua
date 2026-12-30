@@ -1,3 +1,12 @@
+local function byte_less(a, b)
+	local n = math.min(#a, #b)
+	for i = 1, n do
+		local ba, bb = string.byte(a, i), string.byte(b, i)
+		if ba ~= bb then return ba < bb end
+	end
+	return #a < #b
+end
+
 local snapshot = ya.sync(function()
 	local tab, paths = cx.active, {}
 	for _, file in pairs(tab.selected) do
@@ -10,7 +19,7 @@ local snapshot = ya.sync(function()
 		if not url.spec.is_regular then return nil end
 		paths[1] = tostring(url)
 	end
-	table.sort(paths)
+	table.sort(paths, byte_less)
 	return paths
 end)
 
