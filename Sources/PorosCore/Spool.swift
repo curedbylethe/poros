@@ -8,8 +8,8 @@ private let forbiddenBSDFlags = UInt32(UF_IMMUTABLE | UF_APPEND | SF_IMMUTABLE |
 
 package struct SpoolPolicy {
     package var maxOperands: Int = 256
-    package var maxBatchEntries: Int = 20
-    package var maxShelfEntries: Int = 20
+    package var maxBatchEntries: Int = 40
+    package var maxShelfEntries: Int = 40
     package var maxCopyBytes: UInt64 = 128 * 1024 * 1024
     package var maxTotalBytes: UInt64 = 1024 * 1024 * 1024
     package var retentionGrace: TimeInterval = 30.0
@@ -23,8 +23,8 @@ package struct SpoolPolicy {
 
     package init(
         maxOperands: Int = 256,
-        maxBatchEntries: Int = 20,
-        maxShelfEntries: Int = 20,
+        maxBatchEntries: Int = 40,
+        maxShelfEntries: Int = 40,
         maxCopyBytes: UInt64 = 128 * 1024 * 1024,
         maxTotalBytes: UInt64 = 1024 * 1024 * 1024,
         retentionGrace: TimeInterval = 30.0,

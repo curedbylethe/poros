@@ -54,7 +54,7 @@ final class PorosTests: XCTestCase {
         let endpoint = try Endpoint(directory: root + "/run")
         let shelf = Shelf(layout: endpoint.layout)
         let queue = DispatchQueue(label: "test.put.shelf")
-        let names = (1...20).map { "file-\($0)" }
+        let names = (1...40).map { "file-\($0)" }
         let paths = names.map { root + "/" + $0 }
         for (name, path) in zip(names, paths) {
             try name.write(toFile: path, atomically: true, encoding: .utf8)
@@ -63,9 +63,9 @@ final class PorosTests: XCTestCase {
         XCTAssertEqual(setxattr(paths[0], SpoolPolicy.quarantineXattr, quarantine, quarantine.count, 0, 0), 0)
         let listed = try stageAndCommit(paths, shelf: shelf)
         let ids = queue.sync { shelf.items.map(\.id) }
-        XCTAssertEqual(ids.count, 20)
-        XCTAssertEqual(listed.count, 20)
-        for invalid in [[], ["0"], ["+1"], ["1,,2"], ["3...1"], ["1...21"], ["--all", "1"]] {
+        XCTAssertEqual(ids.count, 40)
+        XCTAssertEqual(listed.count, 40)
+        for invalid in [[], ["0"], ["+1"], ["1,,2"], ["3...1"], ["1...41"], ["--all", "1"]] {
             XCTAssertThrowsError(try PutSelection(invalid))
         }
         let selection = try PutSelection(["1,3,6...9,\(ids[1]),1"])
@@ -177,7 +177,7 @@ final class PorosTests: XCTestCase {
     func testCapacity() throws {
         let layout = try SpoolLayout(directory: root + "/run")
         let shelf = Shelf(layout: layout)
-        let paths = (0...20).map { root + "/file-\($0).txt" }
+        let paths = (0...40).map { root + "/file-\($0).txt" }
         for (i, path) in paths.enumerated() {
             try "item-\(i)".write(toFile: path, atomically: true, encoding: .utf8)
         }
@@ -189,7 +189,7 @@ final class PorosTests: XCTestCase {
             _ = try stageAndCommit([path], shelf: shelf)
         }
         let listed = try shelf.apply(Request(nonAddArguments: ["list"]))
-        XCTAssertEqual(listed.items.map(\.name), (1...20).reversed().map { "file-\($0).txt" })
+        XCTAssertEqual(listed.items.map(\.name), (1...40).reversed().map { "file-\($0).txt" })
         XCTAssertEqual(shelf.retiredCount, 1)
     }
 
@@ -466,8 +466,8 @@ final class PorosTests: XCTestCase {
         let reply: Reply = try channel.read()
         XCTAssertEqual(reply.error, .incompatible)
 
-        // Oversized batch > 20 items rejected.
-        let refs = (0..<21).map { StagedRef(objectId: UUID(), filename: "\($0).txt", size: 1, method: .clone) }
+        // Oversized batch > 40 items rejected.
+        let refs = (0..<41).map { StagedRef(objectId: UUID(), filename: "\($0).txt", size: 1, method: .clone) }
         XCTAssertThrowsError(try Request(op: .add, batchId: UUID(), objects: refs)) {
             XCTAssertEqual($0 as? Failure, .rejected)
         }

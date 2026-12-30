@@ -352,6 +352,16 @@ final class ManifestRootView: NSView, NSTableViewDataSource, NSTableViewDelegate
     private static let maxVisibleRows = 5
     static let emptyHeight: CGFloat = 74
     static let fixedOutsideList = border * 2 + headerHeight + infoHeight + footerHeight
+    static let capacityTickCount = 20
+
+    static func litCapacityTicks(
+        for itemCount: Int,
+        maxEntries: Int = SpoolPolicy.defaultPolicy.maxShelfEntries
+    ) -> Int {
+        guard itemCount > 0, maxEntries > 0 else { return 0 }
+        let clamped = min(itemCount, maxEntries)
+        return min(capacityTickCount, (clamped * capacityTickCount + maxEntries - 1) / maxEntries)
+    }
 
     weak var shelf: Shelf?
     let dropIntake = DropIntake()
@@ -711,7 +721,7 @@ final class ManifestRootView: NSView, NSTableViewDataSource, NSTableViewDelegate
             kern: -0.25
         )
         PorosText.drawRight(
-            "\(PorosFormat.count(items.count)) / 20",
+            "\(PorosFormat.count(items.count)) / \(SpoolPolicy.defaultPolicy.maxShelfEntries)",
             rightX: innerRight,
             y: capacityY,
             font: mono10,
@@ -721,10 +731,12 @@ final class ManifestRootView: NSView, NSTableViewDataSource, NSTableViewDelegate
         let ticksY = capacityY + 13 + 8
         let ticksWidth = innerRight - innerX
         let gap: CGFloat = 3
-        let segmentWidth = (ticksWidth - gap * 19) / 20
-        for index in 0..<20 {
+        let tickCount = Self.capacityTickCount
+        let litTicks = Self.litCapacityTicks(for: items.count)
+        let segmentWidth = (ticksWidth - gap * CGFloat(tickCount - 1)) / CGFloat(tickCount)
+        for index in 0..<tickCount {
             let x = innerX + CGFloat(index) * (segmentWidth + gap)
-            if index < items.count {
+            if index < litTicks {
                 theme.accent.setFill()
             } else {
                 theme.inactive.setFill()

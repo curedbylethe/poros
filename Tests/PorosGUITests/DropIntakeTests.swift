@@ -268,11 +268,11 @@ final class DropIntakeTests: XCTestCase {
         XCTAssertTrue(shelf.items.isEmpty)
         XCTAssertEqual(alerts.count, 1)
 
-        // >20 unique files rejected.
-        let twentyOne = try (0..<21).map { try makeFile("many-\($0).txt") }
-        let manyDone = expectation(description: "21 rejected")
-        intake.stagePayload(twentyOne.map { .localURL($0) }) { result in
-            if case .success = result { XCTFail("expected >20 rejection") }
+        // >40 unique files rejected.
+        let fortyOne = try (0..<41).map { try makeFile("many-\($0).txt") }
+        let manyDone = expectation(description: "41 rejected")
+        intake.stagePayload(fortyOne.map { .localURL($0) }) { result in
+            if case .success = result { XCTFail("expected >40 rejection") }
             manyDone.fulfill()
         }
         wait(for: [manyDone], timeout: 5)
