@@ -1,3 +1,12 @@
+local function byte_less(a, b)
+	local n = math.min(#a, #b)
+	for i = 1, n do
+		local ba, bb = string.byte(a, i), string.byte(b, i)
+		if ba ~= bb then return ba < bb end
+	end
+	return #a < #b
+end
+
 local snapshot = ya.sync(function()
 	local tab, paths = cx.active, {}
 	for _, file in pairs(tab.selected) do
@@ -10,7 +19,7 @@ local snapshot = ya.sync(function()
 		if not url.spec.is_regular then return nil end
 		paths[1] = tostring(url)
 	end
-	table.sort(paths)
+	table.sort(paths, byte_less)
 	return paths
 end)
 
@@ -32,13 +41,20 @@ local function run(cmd, action)
 	return output.stdout
 end
 
+local function picker_key(index)
+	if index <= 26 then
+		return string.char(96 + index)
+	end
+	return string.char(38 + index)
+end
+
 local function choose(items)
 	if #items == 1 then return { items[1].id } end
 	local marked = {}
 	while true do
 		local ids, all, cands = {}, {}, {}
 		for i, item in ipairs(items) do
-			local key = string.char(96 + i)
+			local key = picker_key(i)
 			cands[i] = { on = key, desc = (marked[i] and "[x] " or "[ ] ") .. ya.json_encode(item.name) }
 			all[i] = item.id
 			if marked[i] then ids[#ids + 1] = item.id end
@@ -70,7 +86,7 @@ return {
 			local listing = run(Command("poros"):arg({ "list", "--json" }), "list")
 			if not listing then return end
 			local items = ya.json_decode(listing)
-			if type(items) ~= "table" or #items > 20 then return fail("Invalid Poros shelf listing") end
+			if type(items) ~= "table" or #items > 40 then return fail("Invalid Poros shelf listing") end
 			for _, item in ipairs(items) do
 				if type(item) ~= "table" or type(item.id) ~= "string" or type(item.name) ~= "string" then
 					return fail("Invalid Poros shelf listing")

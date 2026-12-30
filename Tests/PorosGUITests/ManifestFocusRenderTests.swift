@@ -132,4 +132,30 @@ final class ManifestFocusRenderTests: XCTestCase {
 
         XCTAssertGreaterThan(differingPixels(unfocused, focused), 0)
     }
+
+    func testCapacityTickMappingAndFortyItemRender() throws {
+        XCTAssertEqual(ManifestRootView.litCapacityTicks(for: 0), 0)
+        XCTAssertEqual(ManifestRootView.litCapacityTicks(for: 1), 1)
+        XCTAssertEqual(ManifestRootView.litCapacityTicks(for: 2), 1)
+        XCTAssertEqual(ManifestRootView.litCapacityTicks(for: 3), 2)
+        XCTAssertEqual(ManifestRootView.litCapacityTicks(for: 38), 19)
+        XCTAssertEqual(ManifestRootView.litCapacityTicks(for: 39), 20)
+        XCTAssertEqual(ManifestRootView.litCapacityTicks(for: 40), 20)
+
+        let shelf = Shelf(layout: try SpoolLayout(directory: root + "/run"))
+        for index in 1...40 {
+            try stageFile("item-\(index).txt", shelf: shelf)
+        }
+        XCTAssertEqual(shelf.items.count, 40)
+
+        let visibleFrame = NSRect(x: 0, y: 0, width: 1200, height: 900)
+        let rootView = ManifestRootView(frame: .zero)
+        rootView.update(items: shelf.items)
+        rootView.setFrameSize(NSSize(
+            width: ManifestRootView.width,
+            height: rootView.desiredHeight(forVisibleFrame: visibleFrame)
+        ))
+        let rendered = render(rootView)
+        XCTAssertGreaterThan(rendered.pixelsWide, 0)
+    }
 }
