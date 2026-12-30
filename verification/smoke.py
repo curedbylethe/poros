@@ -92,13 +92,14 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as tmp:
 
     empty = Path(tmp, "empty")
     empty.mkdir()
-    run("put", "1,20", "--to", empty, code=3)
+    run("put", "1,40", "--to", empty, code=3)
+    run("put", "1...41", "--to", empty, code=2)
     run("put", "1,,2", "--to", empty, code=2)
     assert b"Not a directory" in run("put", "1", "--to", paths[0], code=3)
     assert b"No such file or directory" in run("put", "1", "--to", empty / "missing", code=3)
     run("put", "--all", "--to", empty, code=7)
     run("put", "--all", "--to", empty, "--as-dir", "conflict", code=7)
-    run("put", "20", "--as-dir", "missing", "--to", empty, code=3)
+    run("put", "40", "--as-dir", "missing", "--to", empty, code=3)
     for name in ["", ".", "..", "nested/name", "../\u0301name", "a" * 256]:
         assert b"single directory name" in run("put", "1", "--to", empty, "--as-dir", name, code=2)
     for flag in ["--to", "--as-dir"]:
@@ -148,13 +149,17 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as tmp:
     assert run("put", "1", "--to", empty) == ["-output.bin"]
     assert (empty / "-output.bin").read_bytes() == output
     run("clear")
-    twenty = [Path(tmp, f"item-{i}") for i in range(20)]
-    for path in twenty:
+    forty = [Path(tmp, f"item-{i}") for i in range(40)]
+    for path in forty:
         path.write_text(path.name)
-    run("add", *twenty)
-    assert run("put", "--all", "--to", empty, "--as-dir", "all") == [path.name for path in twenty]
-    assert len(run("list")) == 20
-    assert all((empty / "all" / path.name).read_text() == path.name for path in twenty)
+    run("add", *forty)
+    assert run("put", "--all", "--to", empty, "--as-dir", "all") == [path.name for path in forty]
+    assert len(run("list")) == 40
+    assert all((empty / "all" / path.name).read_text() == path.name for path in forty)
+    extra_one = Path(tmp, "item-40")
+    extra_one.write_text(extra_one.name)
+    run("add", *forty, extra_one, code=7)
+    assert len(run("list")) == 40
     run("clear")
     assert all(path.read_bytes() == b"fixture" for path in paths[1:])
     # Signal the paired GUI while it still owns a staged snapshot.

@@ -18,7 +18,7 @@ When you run `poros add`, the CLI validates and stages every file before touchin
 1. **Open and validate (`SpoolStager.openAndValidateSources`):**
    - Resolves relative paths against the CLI working directory.
    - Opens each path with `O_RDONLY | O_NONBLOCK | O_CLOEXEC` under a `10 s` per-file deadline (`openSourceWithTimeout`) so detached processes blocked on TCC `AUTHREQ_PROMPTING` fail closed with exit `4` rather than hanging.
-   - Verifies with `fstat` and `fstatfs` that every descriptor refers to a regular file (`S_IFREG`) on a local mount (`MNT_LOCAL`), checks filename validity (`<= 255` UTF-8 bytes, no `/`, NUL, `.`, or `..`), deduplicates by `(st_dev, st_ino)`, and enforces `<= 20` unique files and `<= 1 GiB` total batch size.
+   - Verifies with `fstat` and `fstatfs` that every descriptor refers to a regular file (`S_IFREG`) on a local mount (`MNT_LOCAL`), checks filename validity (`<= 255` UTF-8 bytes, no `/`, NUL, `.`, or `..`), deduplicates by `(st_dev, st_ino)`, and enforces `<= 40` unique files and `<= 1 GiB` total batch size.
 2. **Stage batch (`SpoolStager.stageBatch`):**
    - Creates `0o700` directories under `DARWIN_USER_TEMP_DIR/poros/spool/staging/<batchUUID>/<objectUUID>/<filename>` and takes an exclusive `flock` on `<batchUUID>/.lock`.
    - Clones each descriptor with `fclonefileat` using `CLONE_NOFOLLOW | CLONE_NOOWNERCOPY` (`CLONE_ACL` omitted).
@@ -45,7 +45,7 @@ Users can also drag regular local files (`public.file-url`) and promised files (
 `Shelf` manages three explicit object states:
 
 1. **`staged` (pending admission):** A worker validates every object in the batch off the main queue (`Shelf.validateBatchOffMain`), checking descriptor-relative directory ownership (`0o700`), `0o400` mode, `nlink == 1`, clear immutable/append BSD flags, single-entry object directories, non-zero byte readability (`pread`), and matching `(dev, ino, birth, size)` metadata (`VerifiedObjectMeta`).
-2. **`active` (on shelf):** `Shelf.commitAdd` verifies the `1 GiB` logical quota (`activeBytes + retiredBytes`), atomically moves each object directory into `spool/objects/<objectUUID>/` via `renameat` (rolling back on any failure), re-verifies post-move metadata, prepends the new items, and retires any entries beyond `20`.
+2. **`active` (on shelf):** `Shelf.commitAdd` verifies the `1 GiB` logical quota (`activeBytes + retiredBytes`), atomically moves each object directory into `spool/objects/<objectUUID>/` via `renameat` (rolling back on any failure), re-verifies post-move metadata, prepends the new items, and retires any entries beyond `40`.
 3. **`retired` (grace window):** Removed, cleared, or evicted items move to `retired` and stay on disk for `30 s` after `max(retiredAt, lastDragEndedAt)` while `activeDrags == 0`. `NSDraggingSource` callbacks (`beginDrag` / `endDrag`) pin dragged items until the drag session ends.
 
 Garbage collection and cleanup run at four points:

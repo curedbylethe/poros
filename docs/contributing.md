@@ -26,7 +26,7 @@ Read [Architecture and security model](architecture.md), the [verification recor
 
 - Keep the GUI AppKit-only (`Sources/QuickDrop/` uses no SwiftUI) with zero entitlements, no Full Disk Access, no security-scoped bookmarks, and no App Groups. CLI `poros add` triggers no GUI folder prompts; direct user drops from `Desktop`, `Documents`, or `Downloads` may trigger macOS's per-folder Files & Folders prompt for `Poros.app`.
 - Never read, write, or poll the general clipboard (`NSPasteboard.general`), poll the filesystem for source paths, persist staged paths, or stage directories.
-- Keep the 20-entry active shelf limit.
+- Keep the 40-entry active shelf limit.
 - Keep `examples/yazi/poros.yazi` a native `argv` adapter and never modify user configuration files during installation.
 - Retain the MIT license from [clip-scylf](https://github.com/hnsol/clip-scylf) in `LICENSE` and bundle it into `Poros.app/Contents/Resources/`.
 
@@ -55,7 +55,7 @@ Run these checks from the repository root in a graphical macOS session with `Por
 | `python3 verification/yazi.py` | Yazi changes (requires `yazi` on `PATH`) | Yazi 26.9.1 PTY recorder tests plus `poros integration install yazi` and `doctor` checks. |
 | `python3 verification/yazi.py --live` | Yazi changes (empty shelf) | Live Yazi 26.9.1 PTY `add`/`put`/`show`/`hide`/`clear` against a disposable shelf. |
 | `python3 verification/yazi.py --denied` | Yazi changes (empty shelf) | Live Yazi 26.9.1 permission-denied batch rejection. |
-| `python3 verification/yazi.py --limit` | Yazi changes (empty shelf) | Live Yazi 26.9.1 >20 entry limit rejection. |
+| `python3 verification/yazi.py --limit` | Yazi changes (empty shelf) | Live Yazi 26.9.1 >40 entry limit rejection. |
 | `python3 verification/yazi.py --unavailable` | Yazi changes | Missing `poros` on `PATH` error handling in Yazi. |
 | `python3 verification/benchmark-spool.py` | Spool / GUI performance | Cold/warm latency, GUI/CLI RSS, protected-folder clone SHA-256 parity, and `EXDEV` fallback copy. |
 

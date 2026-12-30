@@ -34,7 +34,7 @@ Launch Yazi from the same shell with `poros` on `PATH`:
 - `; h` hides both panels and keeps staged entries.
 - `; c` prompts before clearing the shelf (original files are untouched).
 
-The plugin snapshots paths once, sorts them by byte order, and invokes `poros add -- PATH...` with separate arguments. Use regular local files only; directories, virtual URLs, and remote URLs reject the whole batch. Poros enforces the 20-entry shelf limit. Put passes exact session UUIDs from `poros list --json`, keeps the shelf intact, refuses to overwrite existing files, and leaves Yazi's selection unchanged. If a Put result is uncertain, inspect the destination directory before retrying.
+The plugin snapshots paths once, sorts them by byte order, and invokes `poros add -- PATH...` with separate arguments. Use regular local files only; directories, virtual URLs, and remote URLs reject the whole batch. Poros enforces the 40-entry shelf limit (`a`-`z` for entries 1–26 and `A`-`N` for entries 27–40 in the Put picker). Put passes exact session UUIDs from `poros list --json`, keeps the shelf intact, refuses to overwrite existing files, and leaves Yazi's selection unchanged. If a Put result is uncertain, inspect the destination directory before retrying.
 
 For authoring new integrations outside Yazi, see [Terminal workflows and integrations](../../docs/integrations.md).
 

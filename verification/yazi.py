@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as tmp:
     files.mkdir()
     names = ["-dash", "a 'quote' \"double\"", "z\nline", "雪", "$(touch INJECTED);&*"]
     if mode == ["--limit"]:
-        names.extend(map(str, range(16)))
+        names.extend(map(str, range(36)))
     paths = sorted(str(files / name) for name in names)
     sorted_names = [Path(p).name for p in paths]
     for path in paths:
@@ -207,7 +207,7 @@ if os.path.exists(os.environ["CALLS"] + ".fail"):
             screen = send(b";p")
             assert b"Poros shelf is empty" in screen, screen[-400:]
             listing.write_text("invalid JSON")
-            screen = send(b";p")
+            screen = send(b";p", 2.0)
             assert b"Invalid Poros shelf listing" in screen, screen[-400:]
 
             items = [
@@ -248,6 +248,21 @@ if os.path.exists(os.environ["CALLS"] + ".fail"):
                 list_call,
                 list_call, ["put", ids[0], "--to", str(files)],
             ], calls()[put_log_start:]
+            log.with_suffix(".fail").unlink()
+            many = [
+                {"id": f"00000000-0000-0000-0000-{i:012d}", "name": f"entry-{i}"}
+                for i in range(1, 41)
+            ]
+            listing.write_text(json.dumps(many))
+            send(b";p")
+            send(b"N")
+            send(b"\r")
+            assert calls()[-1] == ["put", many[39]["id"], "--to", str(files)], calls()[-2:]
+            listing.write_text(json.dumps(many + [
+                {"id": "00000000-0000-0000-0000-000000000041", "name": "too-many"}
+            ]))
+            screen = send(b";p", 2.0)
+            assert b"Invalid Poros shelf listing" in screen, screen[-400:]
         assert sorted(p.name for p in files.iterdir()) == sorted(names)
         print("Yazi bindings passed")
     finally:

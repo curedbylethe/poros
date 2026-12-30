@@ -94,8 +94,8 @@ You can delete the directory afterward. The staged snapshot is independent of it
 | Limit | Value | Scope |
 | --- | --- | --- |
 | Operands | `256` | Maximum paths per `add` call |
-| Batch entries | `20` | Maximum unique files per `add` call |
-| Shelf entries | `20` | Active entries; oldest entries retire on overflow |
+| Batch entries | `40` | Maximum unique files per `add` call |
+| Shelf entries | `40` | Active entries; oldest entries retire on overflow |
 | Path list and IPC frame size | `128 KiB` (`131072` bytes) | Maximum `--stdin0` input and JSON message size |
 | Copy cap | `128 MiB` per file | `--stdin` input, and files on cross-volume or non-APFS local mounts |
 | Total logical quota | `1 GiB` | Combined `active + retired` staged bytes |
@@ -127,7 +127,7 @@ poros put 1,3 --as-dir "My Export"
 
 ### Selection syntax
 
-- **1-based positions and inclusive ranges:** Pass single numbers (`1`) or inclusive ranges (`6...9`) within `1...20`. Separate selectors with commas (`1,3,6...9`) or multiple arguments (`1 3`).
+- **1-based positions and inclusive ranges:** Pass single numbers (`1`) or inclusive ranges (`6...9`) within `1...40`. Separate selectors with commas (`1,3,6...9`) or multiple arguments (`1 3`).
 - **Session UUIDs:** Pass UUIDs returned by `poros list --json`. Use UUIDs in scripts and integrations so concurrent shelf changes cannot substitute a different file.
 - **All items:** Pass `--all` as the entire selection (`poros put --all` or `poros put --all --to DIR`).
 - **Deduplication and bounds:** Repeated selectors deduplicate automatically. Total selector tokens across arguments are capped at `256`.
@@ -156,14 +156,14 @@ poros put 1,3 --as-dir "My Export"
 
 - **Copy-only drag contract:** Dropping a staged item provides a copy operation (`NSDragOperation.copy`) to the staged snapshot, never the original file. Recipient edits never touch your source file.
 - **Metadata policy:** `com.apple.quarantine` is preserved. `com.apple.ResourceFork`, custom user-removable extended attributes, ACLs, and immutable or append BSD flags are stripped. Staged objects use read-only owner permissions (`0o400`) with a single link (`nlink == 1`).
-- **Retention grace:** Removed, cleared, or evicted (`>20`) entries leave the shelf immediately and remain readable on disk for `30 s` after retirement and the end of any active drag (`activeDrags == 0`). Active drag sessions pin items until the drag ends. Normal quit deletes all staged objects immediately.
+- **Retention grace:** Removed, cleared, or evicted (`>40`) entries leave the shelf immediately and remain readable on disk for `30 s` after retirement and the end of any active drag (`activeDrags == 0`). Active drag sessions pin items until the drag ends. Normal quit deletes all staged objects immediately.
 
 ## Floating shelf and menu bar controls
 
 Poros runs as a menu bar accessory app without a Dock icon. Its panels float across Spaces and full-screen apps without activating Poros when opened from the CLI, and honor macOS **Reduce Motion**.
 
 - **Drag files in to stage:** Both **Transfer manifest** and the mini panel accept local regular files (`public.file-url`) and promised files (`NSFilePromiseReceiver`) from apps such as Mail, Photos, and Safari.
-  - Dropped items stage off the main thread under the same rules as `poros add` (regular local files only, `<= 256` operands, `<= 20` unique items per batch/shelf, `<= 128 MiB` fallback copy cap, `<= 1 GiB` logical quota, `0o400` permissions, `com.apple.quarantine` preserved, custom xattrs/resource fork/ACL/BSD flags stripped).
+  - Dropped items stage off the main thread under the same rules as `poros add` (regular local files only, `<= 256` operands, `<= 40` unique items per batch/shelf, `<= 128 MiB` fallback copy cap, `<= 1 GiB` logical quota, `0o400` permissions, `com.apple.quarantine` preserved, custom xattrs/resource fork/ACL/BSD flags stripped).
   - Promised files write into a locked `0o700` spool staging directory with a `30 s` fulfillment timeout (`promiseTimeout`), are verified without following symlinks (`O_NOFOLLOW`), and clean up automatically on success, failure, cancellation, or timeout.
   - Self-drags originating from Poros and non-file payloads (such as web URLs or plain text) are rejected during drag hover. Invalid drops fail atomically without mutating the shelf and show a warning alert; explicit user cancellations stay silent.
   - Dropping files from protected folders such as **Desktop**, **Documents**, or **Downloads** onto Poros may prompt macOS's per-folder Files & Folders consent for `Poros.app`.
@@ -197,5 +197,5 @@ Errors go to stderr.
 | `4` | Access denied or timeout | Unreadable source or destination permissions, or `open()` exceeded `10 s` waiting on a folder permission prompt. Grant terminal read access or check POSIX permissions. |
 | `5` | Service startup, contention, or unsafe endpoint | `poros` is not paired with `Poros.app`, a copied standalone binary was invoked, another `Poros.app` bundle is running, socket permissions failed verification, or `quit` timed out. Check [Installation and lifecycle](installation.md#troubleshoot-exit-code-5). |
 | `6` | Incompatible protocol version | Running GUI and CLI speak different protocol versions. Quit the running GUI (`pkill -x Poros`) and rebuild or upgrade both executables. |
-| `7` | Rejected type, volume, quota, or object | Directory, special file, non-local volume, batch `>20`, operand `>256`, fallback copy or `--stdin` input `>128 MiB`, empty `--stdin` input, quota `>1 GiB`, destination collision, or Yazi `install`/`doctor` check requiring action. |
+| `7` | Rejected type, volume, quota, or object | Directory, special file, non-local volume, batch `>40`, operand `>256`, fallback copy or `--stdin` input `>128 MiB`, empty `--stdin` input, quota `>1 GiB`, destination collision, or Yazi `install`/`doctor` check requiring action. |
 | `8` | Lost or invalid reply | Connection broke after sending the request or returned invalid framing. **Check `poros status` and `poros list` (and the `--to` directory for `put`) before retrying**, because the operation may have committed. If the item is absent or the app stopped, you can retry safely. |

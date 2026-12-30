@@ -67,7 +67,7 @@ Homebrew 7 では、先に `brew trust --formula curedbylethe/tap/poros` の実�
 `poros add` は元のパスを GUI へ渡さず、CLI が `DARWIN_USER_TEMP_DIR` 配下（`poros/spool/`）に APFS `fclonefileat` クローン（別ボリュームや非 APFS ローカルマウントでは最大 `128 MiB` の記述子コピー）を作成します。
 
 - **通常ローカルファイルのみ:** シンボリックリンクはオープン時にリンク先を解決します（`MNT_LOCAL` 必須）。ディレクトリ・特殊ファイル・リモートボリュームは全件拒否されます（終了コード 7）。
-- **保持期間と容量上限:** 最大20件・合計論理容量 `1 GiB`（`active + retired`）まで保持します。削除・クリア・退避した項目はドラッグ終了および削除から `30 秒` の猶予後に物理削除されます。通常終了時は即座に削除されます。
+- **保持期間と容量上限:** 最大40件・合計論理容量 `1 GiB`（`active + retired`）まで保持します。削除・クリア・退避した項目はドラッグ終了および削除から `30 秒` の猶予後に物理削除されます。通常終了時は即座に削除されます。
 - **メタデータ方針:** `com.apple.quarantine` は保持し、`com.apple.ResourceFork`・カスタム拡張属性・ACL・変更不可/追記フラグは除去して権限 `0o400` で配置します。
 - **主なコマンド:** `add [--stdin0 | --stdin --name NAME]`、`show`、`hide`、`clear`、`remove ID`、`quit`、`list [--json | --numbered]`、`put (SELECTION | --all) [--to DIR] [--as-dir NAME]`、`status [--json]`、`integration install yazi`、`integration doctor yazi`、`help`、`--version`。終了コード `8` の場合は再実行前に `poros list`（`put` の場合は出力先）を確認してください。
 

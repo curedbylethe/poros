@@ -128,19 +128,19 @@ def main():
             single[label] = summarize_ms(times)
         results["single_file_warm_add"] = single
 
-        # 3. Multi-file batch warm add (1, 5, 10, 20 x 1 MiB)
+        # 3. Multi-file batch warm add (1, 5, 10, 20, 40 x 1 MiB)
         stop_gui()
         run_cmd([str(CLI), "show"])
         bdir = work / "batch"
         bdir.mkdir()
         batch_files = []
-        for i in range(20):
+        for i in range(40):
             bf = bdir / f"b_{i:02d}.bin"
             make_random_file(bf, 1024 * 1024)
             batch_files.append(str(bf))
 
         batch = {}
-        for count in [1, 5, 10, 20]:
+        for count in [1, 5, 10, 20, 40]:
             subset = batch_files[:count]
             times = []
             for _ in range(5):
@@ -152,7 +152,7 @@ def main():
             batch[str(count)] = summarize_ms(times)
         results["batch_1MiB_warm_add"] = batch
 
-        # 4. Memory usage (GUI idle vs 20x 1 MiB, CLI peak RSS on 100 MiB clone)
+        # 4. Memory usage (GUI idle vs 40x 1 MiB, CLI peak RSS on 100 MiB clone)
         stop_gui()
         run_cmd([str(CLI), "show"])
         pid = gui_pid()
@@ -165,7 +165,7 @@ def main():
         run_cmd([str(CLI), "clear"])
         results["memory"] = {
             "gui_idle_rss_kb": idle_rss_kb,
-            "gui_20_items_rss_kb": loaded_rss_kb,
+            "gui_40_items_rss_kb": loaded_rss_kb,
             "cli_100MiB_clone_peak_rss_bytes": cli_rss_100m,
         }
 
